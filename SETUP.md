@@ -2,6 +2,11 @@
 
 Live site: https://jhonwilliams-ultimate.github.io/FHK-GL-CHECKLIST/
 
+## Status
+- Google Sheet: **FHK GL Trip Records** (owner: shokathuzefa@gmail.com) — https://docs.google.com/spreadsheets/d/1uqy8CWvUoRrSlyoAHrmiGuePV303bvZPeyQOA3VSJ8M/edit
+- Apps Script project: **FHK GL Checklist Receiver** (standalone, linked by SHEET_ID)
+- Web app deployed and connected in `index.html` (ENDPOINT). Sections 2–3 below are already done.
+
 ## 1. Turn on GitHub Pages (once)
 Repo → **Settings → Pages** → Source: **Deploy from a branch** → Branch: **main**, folder **/ (root)** → **Save**.
 The site is live in about 1 minute at the address above.

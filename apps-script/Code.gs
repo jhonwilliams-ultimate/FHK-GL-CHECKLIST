@@ -2,8 +2,8 @@
  * FHK GL Trip Checklist — Google Sheet receiver
  * Faiz e Husaini, Kuwait
  *
- * Paste this whole file into the Google Sheet:  Extensions → Apps Script → Code.gs
- * Then run  setup  once, and deploy as a Web App (see SETUP.md).
+ * Standalone Apps Script project linked to the sheet by SHEET_ID below.
+ * Run  setup  once, then deploy as a Web App (see SETUP.md).
  *
  * Sheets it creates:
  *   Trips          one row per GL trip, updated live (progress, checkpoints, photos)
@@ -12,6 +12,10 @@
  */
 
 const TZ = 'Asia/Kuwait';
+
+// The Google Sheet that stores the records (FHK GL Trip Records)
+const SHEET_ID = '1uqy8CWvUoRrSlyoAHrmiGuePV303bvZPeyQOA3VSJ8M';
+const book_ = () => SpreadsheetApp.openById(SHEET_ID);
 
 const HEAD = {
   'Trips': ['Trip ID', 'GL name', 'Tour name', 'Tour days', 'Departure date',
@@ -26,7 +30,7 @@ const HEAD = {
 
 /** Run once from the editor to create the three sheets with headers. */
 function setup() {
-  const ss = SpreadsheetApp.getActive();
+  const ss = book_();
   Object.keys(HEAD).forEach(name => sheet_(ss, name));
   const first = ss.getSheetByName('Sheet1');
   if (first && first.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(first);
@@ -41,7 +45,7 @@ function doPost(e) {
   lock.waitLock(20000);
   try {
     const d = JSON.parse(e.postData.contents);
-    const ss = SpreadsheetApp.getActive();
+    const ss = book_();
     const now = Utilities.formatDate(new Date(), TZ, 'dd-MMM-yyyy HH:mm:ss');
     const tripId = clean_(d.tripId);
     if (!tripId) return out_('missing trip');
