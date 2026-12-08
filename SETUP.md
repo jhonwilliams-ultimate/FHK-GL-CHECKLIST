@@ -35,7 +35,8 @@ The trip card on the site then shows **"Connected to FHK Office sheet"** with a 
 ## What the office sees
 | Sheet | Contents |
 |---|---|
-| Trips | One row per GL trip: GL, tour name, days, departure, % complete, checkpoints (x/15), photos (x/9), last item ticked, report submitted time |
+| Trips | One row per GL trip: GL, tour name, days, departure, % complete, checkpoints (x/15), photos (x/9), last item ticked, report submitted time, link to the GL's tab |
+| *GL name · travel date* | One tab per GL trip with the full checklist: ticked items green with a check mark and time, not-done items grey |
 | Activity log | Every tick and untick, with Kuwait time and phone time |
 | Trip reports | Final report from each GL: score, items not ticked, the time of every checkpoint |
 

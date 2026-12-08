@@ -159,7 +159,7 @@ a{color:var(--g2)}button,input{font:inherit}
       <div><label for="tgl">Group Leader name <span class="req">*</span></label><select id="tgl"><option value="">Select your name…</option></select><input id="tglOther" placeholder="Type your full name" autocomplete="name" hidden style="margin-top:8px"></div>
       <div><label for="tname">Tour name <span class="req">*</span></label><input id="tname" placeholder="e.g. KUN 24 DEC 2026 (5D)" autocomplete="off"></div>
       <div><label for="tdays">Tour days</label><input id="tdays" type="number" min="1" max="30" inputmode="numeric" placeholder="e.g. 5"></div>
-      <div><label for="tdate">Departure date</label><input id="tdate" type="date"></div>
+      <div><label for="tdate">Travel date <span class="req">*</span></label><input id="tdate" type="date"></div>
     </div>
     <div class="sync" id="sync"><i></i><span id="syncTxt">Checking office sheet…</span></div>
     <div class="stats">
@@ -392,7 +392,7 @@ document.getElementById("secs").addEventListener("change",e=>{
  const b=e.target;if(b.type!=="checkbox")return;
  if(needTrip()){b.checked=!b.checked;return}
  const sec=b.id.split("-")[0];
- if(b.checked){const d=new Date();st.c[b.id]=(sec==="report"||sec==="photos")?d.toLocaleDateString([],{day:"numeric",month:"short"})+" · "+d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):true}else delete st.c[b.id];
+ if(b.checked){const d=new Date();st.c[b.id]=d.toLocaleDateString("en-GB",{day:"numeric",month:"short"})+" · "+d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})}else delete st.c[b.id];
  save();render();
  send("tick",{section:secTitle(b.id),item:label(b.id),status:b.checked?"Done":"Unticked"});
 });
@@ -403,20 +403,21 @@ fillTrip();
 const glName=()=>st.gl==="__other"?(st.glOther||"").trim():(st.gl||"");
 const newId=()=>"T"+Date.now().toString(36).toUpperCase()+Math.random().toString(36).slice(2,5).toUpperCase();
 if(!st.tid){st.tid=newId();save()}
-let tripT;const tripChanged=()=>{save();render();clearTimeout(tripT);tripT=setTimeout(()=>{if(glName()&&st.name)send("trip",{})},1500)};
+let tripT;const tripChanged=()=>{save();render();clearTimeout(tripT);tripT=setTimeout(()=>{if(glName()&&st.name&&st.date)send("trip",{})},1500)};
 tg.addEventListener("change",()=>{st.gl=tg.value;tgo.hidden=st.gl!=="__other";if(!tgo.hidden)tgo.focus();tg.classList.remove("miss");tripChanged()});
 tgo.addEventListener("input",()=>{st.glOther=tgo.value;tgo.classList.remove("miss");tripChanged()});
 tn.addEventListener("input",()=>{st.name=tn.value;tn.classList.remove("miss");tripChanged()});
 tdy.addEventListener("input",()=>{st.days=tdy.value;tripChanged()});
-td.addEventListener("change",()=>{st.date=td.value;tripChanged()});
-function needTrip(){const miss=[];if(!glName())miss.push(st.gl==="__other"?tgo:tg);if(!(st.name||"").trim())miss.push(tn);
- if(!miss.length)return false;miss.forEach(x=>x.classList.add("miss"));document.querySelector(".trip").scrollIntoView({block:"start"});setTimeout(()=>miss[0].focus({preventScroll:true}),400);toast("First select your name and enter the tour name");return true}
+td.addEventListener("change",()=>{st.date=td.value;td.classList.remove("miss");tripChanged()});
+function needTrip(){const miss=[];if(!glName())miss.push(st.gl==="__other"?tgo:tg);if(!(st.name||"").trim())miss.push(tn);if(!st.date)miss.push(td);
+ if(!miss.length)return false;miss.forEach(x=>x.classList.add("miss"));document.querySelector(".trip").scrollIntoView({block:"start"});setTimeout(()=>miss[0].focus({preventScroll:true}),400);toast("First fill in your name, tour name and travel date");return true}
 const label=id=>{const it=all.find(x=>x.id===id);return it?it.t:id};
 const secTitle=id=>{const s=S.find(x=>x.id===id.split("-")[0]);return s?s.title:""};
 function counts(){const done=all.filter(x=>st.c[x.id]).length;return{done,total:all.length,pct:Math.round(done/all.length*100),cp:all.filter(x=>x.sec==="report"&&st.c[x.id]).length,ph:all.filter(x=>x.sec==="photos"&&st.c[x.id]).length}}
 let Q=[];try{Q=JSON.parse(localStorage.getItem(K+"-q"))||[]}catch(e){}
 const saveQ=()=>{try{localStorage.setItem(K+"-q",JSON.stringify(Q))}catch(e){}};
-function send(type,extra){const c=counts();Q.push(Object.assign({type,tripId:st.tid,gl:glName(),tour:st.name||"",days:st.days||"",departure:st.date||"",done:c.done,total:c.total,pct:c.pct,checkpoints:c.cp,photos:c.ph,clientTime:new Date().toLocaleString("en-GB")},extra));if(Q.length>500)Q=Q.slice(-500);saveQ();flush()}
+function send(type,extra){const c=counts();const state=all.map(x=>{const v=st.c[x.id];return[x.id,secTitle(x.id),x.t,v?(typeof v==="string"?v:"✓"):""]});
+ Q.push(Object.assign({type,state,tripId:st.tid,gl:glName(),tour:st.name||"",days:st.days||"",departure:st.date||"",done:c.done,total:c.total,pct:c.pct,checkpoints:c.cp,photos:c.ph,clientTime:new Date().toLocaleString("en-GB")},extra));if(Q.length>500)Q=Q.slice(-500);saveQ();flush()}
 let busy=false;
 async function flush(){if(busy||!ENDPOINT||!Q.length){syncUI();return}busy=true;syncUI();
  while(Q.length){try{await fetch(ENDPOINT,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(Q[0])});Q.shift();saveQ()}catch(e){break}}
