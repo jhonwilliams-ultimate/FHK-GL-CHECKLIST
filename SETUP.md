@@ -1,0 +1,46 @@
+# FHK GL Trip Checklist — Setup
+
+Live site: https://jhonwilliams-ultimate.github.io/FHK-GL-CHECKLIST/
+
+## 1. Turn on GitHub Pages (once)
+Repo → **Settings → Pages** → Source: **Deploy from a branch** → Branch: **main**, folder **/ (root)** → **Save**.
+The site is live in about 1 minute at the address above.
+
+## 2. Create the office Google Sheet (once)
+1. Go to **sheets.new** while signed in to the FHK Google account. Name it **FHK GL Trip Records**.
+2. **Extensions → Apps Script**. Delete everything in `Code.gs`, paste the contents of `apps-script/Code.gs` from this repo, then click **Save**.
+3. In the function list at the top, choose **setup**, then click **Run**. Approve the permissions (Advanced → Go to project → Allow).
+   This creates three sheets: **Trips**, **Activity log** and **Trip reports**.
+4. Click **Deploy → New deployment** → type **Web app**.
+   - Execute as: **Me**
+   - Who has access: **Anyone**
+   - Click **Deploy** and copy the **Web app URL** (it ends in `/exec`).
+
+## 3. Connect the site to the sheet (once)
+Open `index.html`, find this line near the top of the script:
+
+```js
+const ENDPOINT="";
+```
+
+Paste the Web app URL between the quotes, then commit. Done.
+
+The trip card on the site then shows **"Connected to FHK Office sheet"** with a green dot.
+
+## What the office sees
+| Sheet | Contents |
+|---|---|
+| Trips | One row per GL trip: GL, tour name, days, departure, % complete, checkpoints (x/15), photos (x/9), last item ticked, report submitted time |
+| Activity log | Every tick and untick, with Kuwait time and phone time |
+| Trip reports | Final report from each GL: score, items not ticked, the time of every checkpoint |
+
+To download as Excel: **File → Download → Microsoft Excel (.xlsx)**.
+
+## Updating
+- **GL list:** edit the `GLS=[...]` line in `index.html`.
+- **Schedule:** edit the `SCH=[...]` list in `index.html`.
+- **Changing the Apps Script later:** use **Deploy → Manage deployments → Edit → Version: New version**. This keeps the same URL.
+
+## Notes
+- If a GL has no internet, ticks wait on the phone and send automatically when they are back online.
+- Anyone with the site link can pick a GL name, so share the link only with GLs.
