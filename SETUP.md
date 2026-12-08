@@ -7,6 +7,11 @@ Live site: https://jhonwilliams-ultimate.github.io/FHK-GL-CHECKLIST/
 - Apps Script project: **FHK GL Checklist Receiver** (standalone, linked by SHEET_ID)
 - Web app deployed and connected in `index.html` (ENDPOINT). Sections 2–3 below are already done.
 
+## Admin verification & leaderboard
+- Each GL tab: column A **Done by GL** (filled by the site), column B **Verified by Admin** (Admin ticks in the sheet — never overwritten by the site).
+- Row colours: green = ticked by GL and verified · orange = ticked by GL, waiting for Admin · grey = not done.
+- 1 point per checkpoint only when both are ticked (max 82 per trip). Shown live in the **Leaderboard** tab, the Trips tab (Verified points / Pending verification / Verified %), and the dashboard Leaderboard.
+
 ## Management dashboard
 - Address: https://jhonwilliams-ultimate.github.io/FHK-GL-CHECKLIST/dashboard.html
 - Protected by a PIN. The PIN is stored only in the Apps Script project (Project Settings → Script properties → `DASH_PIN`), never in this repo. Change it there to change the PIN.

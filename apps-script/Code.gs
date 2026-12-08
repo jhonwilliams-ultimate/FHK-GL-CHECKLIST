@@ -8,7 +8,11 @@
  *
  * Dashboard: dashboard.html reads ?action=dash with the PIN in Script properties (DASH_PIN).
  *
+ * Admin verification: each GL tab has "Done by GL" (col A, from the site) and "Verified by Admin" (col B, ticked
+ * in the sheet). A point counts only when both are ticked. Leaderboard tab ranks trips by verified points.
+ *
  * Tabs:
+ *   Leaderboard    every trip ranked by verified points (live formulas)
  *   Trips          one row per GL trip (overview, with a link to the GL's own tab)
  *   Activity log   every tick / untick, with time
  *   Trip reports   the final report each GL submits at the end of the trip
@@ -24,13 +28,18 @@ const book_ = () => SpreadsheetApp.openById(SHEET_ID);
 
 const GREEN = '#123526', GOLD = '#b8892f';
 const DONE_BG = '#d7f0df', DONE_INK = '#14532d', TODO_BG = '#f1f1ef', TODO_INK = '#8d8d8a';
-const MAIN = ['Trips', 'Activity log', 'Trip reports'];
+const PEND_BG = '#fde9c8', PEND_INK = '#8a4b12';
+const MAIN = ['Leaderboard', 'Trips', 'Activity log', 'Trip reports'];
+const ADMIN_HEAD = 'Verified by Admin';
 const FIRST_ITEM_ROW = 7;
 
 const HEAD = {
   'Trips': ['Trip ID', 'GL name', 'Tour name', 'Tour days', 'Departure date',
             'First update', 'Last update', 'Items done', 'Total items', '% complete',
-            'Checkpoints (of 15)', 'Photos (of 9)', 'Last item ticked', 'Report submitted', 'GL tab'],
+            'Checkpoints (of 15)', 'Photos (of 9)', 'Last item ticked', 'Report submitted', 'GL tab',
+            'Verified points', 'Pending verification', 'Verified %'],
+  'Leaderboard': ['Rank', 'GL name', 'Tour name', 'Travel date', 'Verified points', 'Pending verification',
+                  'Completion % (verified)', 'Trip ID'],
   'Activity log': ['Received (Kuwait time)', 'GL name', 'Tour name', 'Departure date', 'Tour days',
                    'Section', 'Item', 'Status', 'Phone time', '% complete', 'Trip ID'],
   'Trip reports': ['Received (Kuwait time)', 'GL name', 'Tour name', 'Departure date', 'Tour days',
@@ -49,6 +58,16 @@ function setup() {
     sh.setFrozenRows(1);
     ss.setActiveSheet(sh); ss.moveActiveSheet(i + 1);
   });
+  // Leaderboard: live formulas over Trips — re-ranks the moment Admin ticks a box
+  const lb = ss.getSheetByName('Leaderboard');
+  lb.getRange('A2').setFormula('=ARRAYFORMULA(IF(B2:B="","",COUNTIF(E2:E,">"&E2:E)+1))');
+  lb.getRange('B2').setFormula('=IFERROR(SORT(FILTER({Trips!B2:B,Trips!C2:C,Trips!E2:E,Trips!P2:P,Trips!Q2:Q,Trips!R2:R,Trips!A2:A},Trips!A2:A<>""),4,FALSE,3,FALSE),"")');
+  lb.getRange('G2:G').setNumberFormat('0%');
+  lb.getRange('D2:D').setNumberFormat('dd mmm yyyy');
+  [70, 220, 260, 120, 120, 150, 170, 150].forEach((w, i) => lb.setColumnWidth(i + 1, w));
+  // Older Trips rows: add the verified-points formulas
+  const tr = ss.getSheetByName('Trips');
+  for (let r = 2; r <= tr.getLastRow(); r++) if (tr.getRange(r, 1).getValue()) verifyFormulas_(tr, r);
   const first = ss.getSheetByName('Sheet1');
   if (first && first.getLastRow() === 0) ss.deleteSheet(first);
 }
@@ -71,7 +90,7 @@ function doGet(e) {
 function dash_(ss) {
   const sh = sheet_(ss, 'Trips');
   const n = sh.getLastRow() - 1;
-  const rows = n > 0 ? sh.getRange(2, 1, n, 15).getDisplayValues() : [];
+  const rows = n > 0 ? sh.getRange(2, 1, n, 18).getDisplayValues() : [];
   const reps = {};
   const rs = sheet_(ss, 'Trip reports');
   if (rs.getLastRow() > 1) rs.getRange(2, 1, rs.getLastRow() - 1, 12).getDisplayValues()
@@ -82,6 +101,7 @@ function dash_(ss) {
       id: r[0], gl: r[1], tour: r[2], days: r[3], date: r[4], first: r[5], last: r[6],
       done: +r[7] || 0, total: +r[8] || 0, pct: parseInt(r[9], 10) || 0,
       cp: +r[10] || 0, ph: +r[11] || 0, lastItem: r[12], report: r[13], tab: r[14],
+      vp: parseInt(r[15], 10) || 0, pend: parseInt(r[16], 10) || 0, vpct: parseInt(r[17], 10) || 0,
       missed: reps[r[0]] ? reps[r[0]].missed : ''
     }))
   };
@@ -94,8 +114,11 @@ function tripDetail_(ss, id) {
   const tabName = sh.getRange(hit.getRow(), 15).getDisplayValue();
   const tab = tabName && ss.getSheetByName(tabName);
   if (!tab || tab.getLastRow() < FIRST_ITEM_ROW) return { id, items: [] };
-  const v = tab.getRange(FIRST_ITEM_ROW, 1, tab.getLastRow() - FIRST_ITEM_ROW + 1, 4).getValues();
-  return { id, items: v.filter(r => r[2]).map(r => ({ done: r[0] === true, section: r[1], item: r[2], at: String(r[3] || '') })) };
+  const admin = tab.getRange(6, 2).getValue() === ADMIN_HEAD;
+  const v = tab.getRange(FIRST_ITEM_ROW, 1, tab.getLastRow() - FIRST_ITEM_ROW + 1, admin ? 5 : 4).getValues();
+  return { id, items: admin
+    ? v.filter(r => r[3]).map(r => ({ done: r[0] === true, verified: r[1] === true, section: r[2], item: r[3], at: String(r[4] || '') }))
+    : v.filter(r => r[2]).map(r => ({ done: r[0] === true, verified: false, section: r[1], item: r[2], at: String(r[3] || '') })) };
 }
 
 function json_(o) {
@@ -160,7 +183,19 @@ function upsertTrip_(sh, row, prev, d, tripId, now, tab) {
   ]]);
   if (tab) {
     sh.getRange(row.n, 15).setFormula('=HYPERLINK("#gid=' + tab.getSheetId() + '","' + tab.getName().replace(/"/g, "'") + '")');
+    if (!row.existing || !sh.getRange(row.n, 16).getFormula()) verifyFormulas_(sh, row.n);
   }
+}
+
+/** Trips columns P–R: points that are ticked by the GL AND verified by Admin (read live from the GL tab). */
+function verifyFormulas_(sh, r) {
+  const ref = `"'"&SUBSTITUTE(O${r},"'","''")&"'!`;
+  sh.getRange(r, 16, 1, 3).setFormulas([[
+    `=IFERROR(COUNTIFS(INDIRECT(${ref}A7:A300"),TRUE,INDIRECT(${ref}B7:B300"),TRUE),0)`,
+    `=IFERROR(COUNTIF(INDIRECT(${ref}A7:A300"),TRUE)-P${r},0)`,
+    `=IFERROR(P${r}/I${r},0)`
+  ]]);
+  sh.getRange(r, 18).setNumberFormat('0%');
 }
 
 /* ---------- One tab per GL trip ---------- */
@@ -202,50 +237,93 @@ function glTab_(ss, d, prevName, now, reportTime) {
   ]]);
   sh.getRange('C4').setFormula('=SPARKLINE(' + pct + ',{"charttype","bar";"max",100;"color1","#2e9a5e";"empty","zero"})');
 
-  const rows = state.map(s => [s[3] ? true : false, clean_(s[1]), clean_(s[2]), s[3] && s[3] !== '✓' ? clean_(s[3]) : (s[3] ? 'Done' : '')]);
-  const r = sh.getRange(FIRST_ITEM_ROW, 1, rows.length, 4);
-  if (sh.getMaxRows() < FIRST_ITEM_ROW + rows.length) build_(sh, rows.length);
-  r.setValues(rows);
+  // A = Done by GL (from the site) · B = Verified by Admin (ticked in the sheet, never overwritten) · C–E = section, item, time
+  const n = state.length;
+  ensureLayout_(sh, n);
+  const keys = state.map(s => clean_(s[1]) + '\u0001' + clean_(s[2]));
+  const cur = sh.getRange(FIRST_ITEM_ROW, 3, n, 2).getValues();
+  if (!cur.every((r, i) => String(r[0]) + '\u0001' + String(r[1]) === keys[i])) {
+    // Item list is new or has changed order: carry each Admin tick over by item, then write the item text
+    const ver = {};
+    if (sh.getLastRow() >= FIRST_ITEM_ROW) sh.getRange(FIRST_ITEM_ROW, 2, sh.getLastRow() - FIRST_ITEM_ROW + 1, 3).getValues()
+      .forEach(r => { if (r[2]) ver[String(r[1]) + '\u0001' + String(r[2])] = r[0] === true; });
+    sh.getRange(FIRST_ITEM_ROW, 2, n, 1).setValues(keys.map(k => [ver[k] === true]));
+    sh.getRange(FIRST_ITEM_ROW, 3, n, 2).setValues(state.map(s => [clean_(s[1]), clean_(s[2])]));
+  }
+  sh.getRange(FIRST_ITEM_ROW, 1, n, 1).setValues(state.map(s => [!!s[3]]));
+  sh.getRange(FIRST_ITEM_ROW, 5, n, 1).setValues(state.map(s => [s[3] && s[3] !== '✓' ? clean_(s[3]) : (s[3] ? 'Done' : '')]));
   sh.setTabColor(pct >= 100 ? '#2e9a5e' : pct > 0 ? GOLD : '#9e9e9e');
   return sh;
 }
 
-/** Lays out a GL tab: summary on top, checklist below, green/grey formatting. */
+/** New GL tab: clears it, then lays it out. */
 function build_(sh, n) {
   sh.clear(); sh.clearConditionalFormatRules();
   const last = FIRST_ITEM_ROW + n - 1;
   if (sh.getMaxRows() < last) sh.insertRowsAfter(sh.getMaxRows(), last - sh.getMaxRows());
   if (sh.getMaxRows() > last + 2) sh.deleteRows(last + 3, sh.getMaxRows() - last - 2);
-  if (sh.getMaxColumns() > 7) sh.deleteColumns(8, sh.getMaxColumns() - 7);
+  if (sh.getMaxColumns() > 9) sh.deleteColumns(10, sh.getMaxColumns() - 9);
+  layout_(sh, n, FIRST_ITEM_ROW);
+}
 
-  sh.getRange('A1:G1').merge().setBackground(GREEN).setFontColor('#ffffff').setFontSize(14).setFontWeight('bold')
+/** Existing tab: adds the Admin column to tabs made before it existed, and rows if the checklist grew. Keeps all ticks. */
+function ensureLayout_(sh, n) {
+  const h = String(sh.getRange(6, 2).getValue());
+  const need = FIRST_ITEM_ROW + n - 1;
+  if (h === ADMIN_HEAD && sh.getMaxRows() >= need && sh.getRange(need, 2).getDataValidation()) return;
+  if (h !== ADMIN_HEAD) { sh.insertColumnAfter(1); return layout_(sh, n, FIRST_ITEM_ROW, true); }
+  let from = FIRST_ITEM_ROW;
+  while (from <= Math.min(need, sh.getMaxRows()) && sh.getRange(from, 2).getDataValidation()) from++;
+  layout_(sh, n, from);
+}
+
+/** Formatting only (no data cleared). Checkboxes are added from row `from` down, so existing Admin ticks stay. */
+function layout_(sh, n, from, keepAdminBlank) {
+  const last = FIRST_ITEM_ROW + n - 1;
+  if (sh.getMaxRows() < last) sh.insertRowsAfter(sh.getMaxRows(), last - sh.getMaxRows());
+  if (sh.getMaxColumns() < 9) sh.insertColumnsAfter(sh.getMaxColumns(), 9 - sh.getMaxColumns());
+
+  sh.getRange('A1:I1').breakApart().merge().setBackground(GREEN).setFontColor('#ffffff').setFontSize(14).setFontWeight('bold')
     .setVerticalAlignment('middle');
   sh.setRowHeight(1, 38);
-  sh.getRange('A2:G2').setValues([['Travel date', 'Tour days', 'Progress', 'Checkpoints', 'Photos', 'Last update', 'Report submitted']])
+  sh.getRange('A2:I2').setValues([['Travel date', 'Tour days', 'GL progress', 'Checkpoints', 'Photos', 'Last update', 'Report submitted', 'Verified points', 'Pending verification']])
     .setFontColor(GOLD).setFontWeight('bold').setFontSize(9);
-  sh.getRange('A3:G3').setFontWeight('bold').setFontSize(11);
-  sh.getRange('A5').setValue('Updated automatically from the GL checklist site — do not edit.').setFontColor('#9e9e9e').setFontStyle('italic').setFontSize(9);
-  sh.getRange('A6:D6').setValues([['Done', 'Section', 'Checklist item', 'Done at']])
-    .setBackground(GREEN).setFontColor('#ffffff').setFontWeight('bold');
+  sh.getRange('A3:I3').setFontWeight('bold').setFontSize(11);
+  sh.getRange('H3').setFormula(`=COUNTIFS(A${FIRST_ITEM_ROW}:A${last},TRUE,B${FIRST_ITEM_ROW}:B${last},TRUE)`).setNumberFormat(`0" / ${n}"`).setFontColor(DONE_INK);
+  sh.getRange('I3').setFormula(`=COUNTIF(A${FIRST_ITEM_ROW}:A${last},TRUE)-H3`).setFontColor(PEND_INK);
+  sh.getRange('A5').setValue('Column A fills automatically from the GL checklist site. Admin: tick column B to verify. Green = verified · Orange = waiting for Admin · Grey = not done.')
+    .setFontColor('#9e9e9e').setFontStyle('italic').setFontSize(9);
+  sh.getRange('A6:E6').setValues([['Done by GL', ADMIN_HEAD, 'Section', 'Checklist item', 'Done at']])
+    .setBackground(GREEN).setFontColor('#ffffff').setFontWeight('bold').setWrap(true);
+  sh.getRange('B6').setBackground(GOLD);
 
-  const items = sh.getRange(FIRST_ITEM_ROW, 1, n, 4);
-  sh.getRange(FIRST_ITEM_ROW, 1, n, 1).insertCheckboxes().setHorizontalAlignment('center');
+  if (from <= last) {
+    sh.getRange(from, 1, last - from + 1, 1).insertCheckboxes();
+    const b = sh.getRange(from, 2, last - from + 1, 1);
+    b.insertCheckboxes();
+    if (keepAdminBlank) b.setValue(false);
+  }
+  const items = sh.getRange(FIRST_ITEM_ROW, 1, n, 5);
+  sh.getRange(FIRST_ITEM_ROW, 1, n, 2).setHorizontalAlignment('center');
   items.setVerticalAlignment('middle').setWrap(true);
-  sh.getRange(FIRST_ITEM_ROW, 4, n, 1).setHorizontalAlignment('center');
+  sh.getRange(FIRST_ITEM_ROW, 5, n, 1).setHorizontalAlignment('center');
 
-  const f = '$A' + FIRST_ITEM_ROW;
+  const a = '$A' + FIRST_ITEM_ROW, v = '$B' + FIRST_ITEM_ROW;
   sh.setConditionalFormatRules([
-    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=' + f + '=TRUE')
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied(`=AND(${a}=TRUE,${v}=TRUE)`)
       .setBackground(DONE_BG).setFontColor(DONE_INK).setRanges([items]).build(),
-    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=' + f + '=FALSE')
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied(`=${a}=TRUE`)
+      .setBackground(PEND_BG).setFontColor(PEND_INK).setRanges([items]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied(`=${a}<>TRUE`)
       .setBackground(TODO_BG).setFontColor(TODO_INK).setRanges([items]).build()
   ]);
   items.setBorder(true, true, true, true, false, true, '#ffffff', SpreadsheetApp.BorderStyle.SOLID_THICK);
 
-  sh.setColumnWidth(1, 110); sh.setColumnWidth(2, 210); sh.setColumnWidth(3, 470); sh.setColumnWidth(4, 130);
-  sh.setColumnWidth(5, 90); sh.setColumnWidth(6, 140); sh.setColumnWidth(7, 140);
+  [110, 120, 210, 470, 130, 140, 140, 120, 140].forEach((w, i) => sh.setColumnWidth(i + 1, w));
   sh.setFrozenRows(6);
-  sh.protect().setDescription('Filled by the GL checklist site').setWarningOnly(true);
+  sh.getProtections(SpreadsheetApp.ProtectionType.SHEET).forEach(p => p.remove());
+  const pr = sh.protect().setDescription('Filled by the GL checklist site — Admin column B is open for verification').setWarningOnly(true);
+  try { pr.setUnprotectedRanges([sh.getRange(FIRST_ITEM_ROW, 2, n, 1)]); } catch (e) { /* warning-only sheets may not allow this; the warning just shows once */ }
 }
 
 /* ---------- helpers ---------- */

@@ -81,7 +81,7 @@ button,input,select{font:inherit}
 
 <div id="app" hidden>
 <nav class="chips" aria-label="Sections"><div class="wrap" id="chips">
-  <a href="#overview">Overview</a><a href="#alerts">Needs attention <b id="cA">0</b></a><a href="#live">On tour now <b id="cL">0</b></a><a href="#sched">Schedule check</a><a href="#gls">GL performance</a>
+  <a href="#overview">Overview</a><a href="#alerts">Needs attention <b id="cA">0</b></a><a href="#live">On tour now <b id="cL">0</b></a><a href="#board">Leaderboard</a><a href="#sched">Schedule check</a><a href="#gls">GL performance</a>
 </div></nav>
 
 <style>
@@ -170,6 +170,25 @@ main{padding:26px 0 40px}
 .card.t{overflow:hidden}
 @media(max-width:760px){.tbl thead{display:none}.tbl tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;padding:12px 16px;border-bottom:1px solid var(--line)}.tbl td{border:0;padding:0}.tbl td[data-l]:not(.k)::before{content:attr(data-l) ": ";color:var(--mute);font-size:12.5px}.tbl .k{font-weight:600;grid-column:1}.tbl .r{grid-column:2;grid-row:1;text-align:right}.tbl .num{text-align:left}}
 </style>
+<style>
+.rank{display:inline-grid;place-items:center;min-width:30px;height:30px;border-radius:50%;background:var(--soft);font-weight:700;font-size:14px}
+.rank.r1{background:#d9b35a;color:#3b2a05}.rank.r2{background:#cfd3d6;color:#2b2f33}.rank.r3{background:#d9a27a;color:#3d1f0a}
+.pts{font-weight:700;white-space:nowrap}.pts small{color:var(--mute);font-weight:500}
+.pend{color:#8a4b12;font-weight:600;white-space:nowrap}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);padding:12px 16px;border-bottom:1.5px solid var(--line)}
+.legend span{display:inline-flex;align-items:center;gap:6px}.legend i{width:14px;height:14px;border-radius:4px;display:inline-block}
+.vline{font-size:13px;color:var(--mute);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.vline b{color:var(--g)}.vline .pend{font-weight:600}
+</style>
+  <section class="sec" id="board">
+    <header><div><div class="eye">82-point score</div><h2>Leaderboard</h2><p class="sub">1 point per checkpoint ticked by the GL <b>and</b> verified by Admin. Maximum 82 per trip. Ranks update as Admin verifies.</p></div></header>
+    <div class="card t">
+      <div class="tools"><select id="lbF" aria-label="Which trips"><option value="all">All trips</option><option value="month">Travel this month</option><option value="on">On tour now</option><option value="done">Completed tours</option></select></div>
+      <div class="legend"><span><i style="background:#e3f4e8;border:2px solid var(--ok)"></i>Verified &amp; approved</span><span><i style="background:#fde9c8;border:2px solid #d99a20"></i>Pending Admin verification</span><span><i style="background:#f2f1ee;border:2px solid #c9c6bd"></i>Not started</span></div>
+      <table class="tbl"><thead><tr><th>Rank</th><th>GL name</th><th>Trip</th><th>Verified points</th><th class="num">Pending</th><th class="num">Completion</th></tr></thead><tbody id="lbBody"></tbody></table>
+    </div>
+  </section>
+
   <section class="sec" id="sched">
     <header><div><div class="eye">Schedule vs checklist</div><h2>Schedule check</h2><p class="sub">Every scheduled tour from the last 2 weeks onward, matched with the GL's checklist.</p></div></header>
     <div class="card t"><table class="tbl"><thead><tr><th>Travel date</th><th>GL</th><th>Tour</th><th>Bus</th><th>Checklist</th><th>Status</th></tr></thead><tbody id="schedBody"></tbody></table></div>
@@ -179,7 +198,7 @@ main{padding:26px 0 40px}
     <header><div><div class="eye">All Group Leaders</div><h2>GL performance</h2><p class="sub">Tap a GL to see every trip they have led and each checklist.</p></div></header>
     <div class="card t">
       <div class="tools"><input type="search" id="q" placeholder="Search GL name" aria-label="Search GL"><select id="sort" aria-label="Sort"><option value="trips">Most trips</option><option value="avg">Best checklist %</option><option value="name">Name A–Z</option><option value="last">Latest trip</option></select></div>
-      <table class="tbl"><thead><tr><th>GL name</th><th class="num">Trips tracked</th><th class="num">Scheduled</th><th>Avg checklist</th><th class="num">Avg checkpoints</th><th class="num">Reports</th><th>Last trip</th></tr></thead><tbody id="glBody"></tbody></table>
+      <table class="tbl"><thead><tr><th>GL name</th><th class="num">Trips tracked</th><th class="num">Scheduled</th><th>Avg checklist</th><th class="num">Avg checkpoints</th><th class="num">Reports</th><th class="num">Verified pts</th><th>Last trip</th></tr></thead><tbody id="glBody"></tbody></table>
     </div>
   </section>
 </main>
@@ -201,7 +220,14 @@ main{padding:26px 0 40px}
 .grp{padding:6px 0;overflow:hidden}
 .grp h4{margin:0;padding:10px 14px 6px;font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);display:flex;justify-content:space-between}
 .it{display:flex;gap:10px;align-items:flex-start;padding:8px 14px;font-size:14.5px;border-top:1px solid #fff}
-.it.d{background:#e3f4e8;color:#14532d}.it.n{background:#f2f1ee;color:#8d8d8a}
+.it.d,.it.ok{background:#e3f4e8;color:#14532d}.it.n,.it.not{background:#f2f1ee;color:#8d8d8a}.it.pend{background:#fde9c8;color:#7a420f}
+.it{align-items:center}.it .txt{flex:1;min-width:0}.it .txt small{display:block;font-size:12px;opacity:.8}
+.bx{flex:none;width:46px;height:34px;border-radius:7px;border:2px solid #c9c6bd;background:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;line-height:1;color:var(--ok);position:relative;padding-top:10px}
+.bx em{position:absolute;top:2px;left:0;right:0;text-align:center;font-style:normal;font-size:9px;font-weight:600;letter-spacing:.06em;color:var(--mute);text-transform:uppercase}
+.bx.y{border-color:var(--ok);background:#f2fbf5}.bx.w{border-color:#c9c6bd;color:#9e9e9e}
+.it.pend .bx:not(.y){border-color:#d99a20}
+.stt{flex:none;width:84px;text-align:right;font-size:12px;font-weight:600}
+@media(max-width:520px){.stt{display:none}.bx{width:42px}}
 .it .c{flex:none;width:20px;height:20px;border-radius:5px;display:grid;place-items:center;font-size:13px;font-weight:700;margin-top:1px}
 .it.d .c{background:var(--ok);color:#fff}.it.n .c{border:2px solid #c9c6bd}
 .it .at{margin-left:auto;flex:none;font-size:12.5px;white-space:nowrap}
@@ -282,6 +308,7 @@ function draw(d){DATA=d;const M=model(d),t=M.t;
  M.sched.filter(r=>r.state!=="up"&&days(r.e,t)<=3&&!r.trip).forEach(r=>al.push({lvl:"",t:`${r.gl}`,s:`${r.state==="on"?"On tour now":"Tour ended "+fd(r.e)} · travel ${fd(r.s)} · Bus ${r.bus} — checklist not started on the site`,tag:'<span class="tag bad">No checklist</span>'}));
  live.forEach(x=>{const d=parseStamp(x.last);if(d&&Date.now()-d>6*36e5)al.push({lvl:"m",t:x.gl,s:`On tour · last update ${ago(x.last)} · ${x.cp}/15 checkpoints reported`,tag:'<span class="tag up">Quiet 6h+</span>',id:x.id})});
  fin.filter(x=>!x.report&&days(x.end,t)<=7).forEach(x=>al.push({lvl:"m",t:x.gl,s:`Tour ended ${fd(x.end)} · checklist ${x.pct}% — trip report not submitted`,tag:'<span class="tag up">No report</span>',id:x.id}));
+ M.trips.filter(x=>x.state==="done"&&x.pend>0&&days(x.end,t)<=14).forEach(x=>al.push({lvl:"m",t:x.gl,s:`Tour ended ${fd(x.end)} · ${x.pend} checkpoint${x.pend===1?"":"s"} ticked by the GL waiting for Admin verification`,tag:'<span class="tag up">Verify</span>',id:x.id}));
  fin.filter(x=>x.pct<80&&days(x.end,t)<=7).forEach(x=>al.push({lvl:"",t:x.gl,s:`Tour ended ${fd(x.end)} · only ${x.pct}% of the checklist done (${x.cp}/15 checkpoints)`,tag:'<span class="tag bad">Low checklist</span>',id:x.id}));
  $("cA").textContent=al.length;
  $("alertList").innerHTML=al.length?al.map(a=>`<div class="card al ${a.lvl}" ${a.id?`data-trip="${esc(a.id)}" style="cursor:pointer"`:""}><div class="t"><b>${esc(a.t)}</b><small>${esc(a.s)}</small></div>${a.tag}</div>`).join(""):'<div class="card empty">All good — nothing needs attention right now.</div>';
@@ -292,6 +319,7 @@ function draw(d){DATA=d;const M=model(d),t=M.t;
   <div><div class="lbl"><span>Checklist</span><b>${x.pct}% · ${x.done}/${x.total}</b></div>${bar(x.pct)}</div>
   <div><div class="lbl"><span>Office checkpoints</span><b>${x.cp} / 15</b></div><div class="dots">${Array.from({length:15},(_,i)=>`<i class="${i<x.cp?"on":""}"></i>`).join("")}</div></div>
   <div><div class="lbl"><span>Photo updates</span><b>${x.ph} / 9</b></div><div class="dots p">${Array.from({length:9},(_,i)=>`<i class="${i<x.ph?"on":""}"></i>`).join("")}</div></div>
+  <div class="vline"><span>Verified by Admin: <b>${x.vp} / ${x.total||82}</b></span>${x.pend?`<span class="pend">${x.pend} pending</span>`:'<span>0 pending</span>'}</div>
   <div class="last">Last: <b>${esc(x.lastItem||"—")}</b> · ${esc(ago(x.last))}</div></button>`}).join(""):'<div class="card empty">No GL is on tour today.</div>';
 
  /* schedule */
@@ -301,19 +329,27 @@ function draw(d){DATA=d;const M=model(d),t=M.t;
   const ck=x?`<div class="mini">${bar(x.pct)}<b>${x.pct}%</b></div>`:(r.state==="up"?'<span class="tag">Not yet</span>':'<span class="tag bad">Not started</span>');
   return `<tr class="${x?"click":""}" ${x?`data-trip="${esc(x.id)}"`:""}><td class="k nw" data-l="Date">${fd(r.s)} <span style="color:var(--mute);font-size:13px">${esc(r.day)}</span></td><td data-l="GL">${esc(r.gl)}</td><td class="nw" data-l="Tour">${r.nd} days · ${esc(r.hijri)}</td><td data-l="Bus">${esc(r.bus)}</td><td data-l="Checklist">${ck}</td><td class="r">${tag}</td></tr>`}).join("")||'<tr><td colspan="6" class="empty">No scheduled tours in this period.</td></tr>';
 
+ drawLB();
  drawGL();
  if(openTrip)openTripDr(openTrip,true);
 }
+
+function drawLB(){if(!DATA)return;const M=model(DATA),t=M.t,f=$("lbF").value;
+ let L=M.trips.filter(x=>f==="all"||(f==="on"&&x.state==="on")||(f==="done"&&x.state==="done")||(f==="month"&&x.start&&x.start.getMonth()===t.getMonth()&&x.start.getFullYear()===t.getFullYear()));
+ L.sort((a,b)=>b.vp-a.vp||(b.start||0)-(a.start||0));
+ let rank=0,prev=null;L.forEach((x,i)=>{if(x.vp!==prev){rank=i+1;prev=x.vp}x.rank=rank});
+ $("lbBody").innerHTML=L.map(x=>{const tot=x.total||82,pc=Math.round(x.vp/tot*100);return `<tr class="click" data-trip="${esc(x.id)}"><td class="k" data-l="Rank"><span class="rank ${x.rank<=3?"r"+x.rank:""}">${x.rank}</span></td><td data-l="GL">${esc(x.gl)} ${x.state==="on"?'<span class="tag on" style="margin-left:6px">On tour</span>':""}</td><td data-l="Trip">${esc(x.tour||"Tour")}<br><span style="color:var(--mute);font-size:13px">${fd(x.start)}</span></td><td data-l="Verified points"><div class="mini">${bar(pc)}<span class="pts">${x.vp} <small>/ ${tot}</small></span></div></td><td class="num" data-l="Pending">${x.pend?`<span class="pend">${x.pend}</span>`:"0"}</td><td class="num r" data-l="Completion"><b>${pc}%</b></td></tr>`}).join("")||'<tr><td colspan="6" class="empty">No trips to rank yet.</td></tr>'}
+$("lbF").addEventListener("change",drawLB);
 
 function glStats(){const M=model(DATA);const names=new Set([...GLS,...M.trips.map(x=>x.gl).filter(Boolean)]);
  return[...names].map(n=>{const tr=M.trips.filter(x=>x.gl===n);const fin=tr.filter(x=>x.state==="done");const base=fin.length?fin:tr;
   const sc=M.sched.filter(r=>String(r.gl).toLowerCase().split(/\s+or\s+/).includes(n.toLowerCase())).length;
   const last=tr.filter(x=>x.start).sort((a,b)=>b.start-a.start)[0];
-  return{n,trips:tr.length,sc,avg:base.length?Math.round(base.reduce((a,x)=>a+x.pct,0)/base.length):null,cp:base.length?Math.round(base.reduce((a,x)=>a+x.cp,0)/base.length):null,rep:fin.filter(x=>x.report).length,fin:fin.length,last:last?last.start:null,live:tr.some(x=>x.state==="on")}})}
+  return{n,trips:tr.length,sc,avg:base.length?Math.round(base.reduce((a,x)=>a+x.pct,0)/base.length):null,cp:base.length?Math.round(base.reduce((a,x)=>a+x.cp,0)/base.length):null,rep:fin.filter(x=>x.report).length,fin:fin.length,vp:tr.reduce((a,x)=>a+x.vp,0),last:last?last.start:null,live:tr.some(x=>x.state==="on")}})}
 function drawGL(){if(!DATA)return;const q=$("q").value.trim().toLowerCase(),so=$("sort").value;
  let L=glStats().filter(g=>!q||g.n.toLowerCase().includes(q));
  L.sort(so==="name"?(a,b)=>a.n.localeCompare(b.n):so==="avg"?(a,b)=>(b.avg??-1)-(a.avg??-1):so==="last"?(a,b)=>(b.last||0)-(a.last||0):(a,b)=>b.trips-a.trips||a.n.localeCompare(b.n));
- $("glBody").innerHTML=L.map(g=>`<tr class="click" data-gl="${esc(g.n)}"><td class="k" data-l="GL">${esc(g.n)} ${g.live?'<span class="tag on" style="margin-left:6px">On tour</span>':""}</td><td class="num" data-l="Trips tracked">${g.trips}</td><td class="num" data-l="Scheduled">${g.sc}</td><td data-l="Avg checklist">${g.avg==null?"—":`<div class="mini">${bar(g.avg)}<b>${g.avg}%</b></div>`}</td><td class="num" data-l="Avg checkpoints">${g.cp==null?"—":g.cp+" / 15"}</td><td class="num" data-l="Reports">${g.fin?g.rep+" / "+g.fin:"—"}</td><td class="nw" data-l="Last trip">${g.last?fd(g.last):"—"}</td></tr>`).join("")||'<tr><td colspan="7" class="empty">No GL matches.</td></tr>'}
+ $("glBody").innerHTML=L.map(g=>`<tr class="click" data-gl="${esc(g.n)}"><td class="k" data-l="GL">${esc(g.n)} ${g.live?'<span class="tag on" style="margin-left:6px">On tour</span>':""}</td><td class="num" data-l="Trips tracked">${g.trips}</td><td class="num" data-l="Scheduled">${g.sc}</td><td data-l="Avg checklist">${g.avg==null?"—":`<div class="mini">${bar(g.avg)}<b>${g.avg}%</b></div>`}</td><td class="num" data-l="Avg checkpoints">${g.cp==null?"—":g.cp+" / 15"}</td><td class="num" data-l="Reports">${g.fin?g.rep+" / "+g.fin:"—"}</td><td class="num" data-l="Verified pts">${g.vp}</td><td class="nw" data-l="Last trip">${g.last?fd(g.last):"—"}</td></tr>`).join("")||'<tr><td colspan="8" class="empty">No GL matches.</td></tr>'}
 $("q").addEventListener("input",drawGL);$("sort").addEventListener("change",drawGL);
 
 /* ---------- drawer ---------- */
@@ -328,19 +364,21 @@ function openGL(n){const M=model(DATA);const g=glStats().find(x=>x.n===n);const 
  openDr(n,`${g.trips} trip${g.trips===1?"":"s"} tracked · ${g.sc} on the schedule`,`
   <div class="st"><div class="card"><small>Avg checklist</small><b>${g.avg==null?"—":g.avg+"%"}</b></div><div class="card"><small>Avg checkpoints</small><b>${g.cp==null?"—":g.cp+" / 15"}</b></div><div class="card"><small>Reports</small><b>${g.fin?g.rep+" / "+g.fin:"—"}</b></div></div>
   ${up.length?`<div><div class="eye">Upcoming on schedule</div>${up.map(r=>`<div class="card" style="padding:10px 14px;margin-bottom:6px">${fd(r.s)} · ${r.nd} days · Bus ${esc(r.bus)}</div>`).join("")}</div>`:""}
-  <div><div class="eye">Trips</div>${tr.length?tr.map(x=>`<button class="card trow" data-trip="${esc(x.id)}" style="margin-bottom:8px"><div class="row"><b>${esc(x.tour||"Tour")}</b>${x.state==="on"?'<span class="tag on">On tour</span>':x.state==="up"?'<span class="tag up">Upcoming</span>':'<span class="tag">Completed</span>'}</div><div class="row"><span>${fd(x.start)} · ${esc(x.days||"?")} days</span><span>${x.cp}/15 checkpoints · ${x.ph}/9 photos · ${x.report?"report ✓":"no report"}</span></div>${bar(x.pct)}<div class="row"><span>Checklist</span><b>${x.pct}%</b></div></button>`).join(""):'<div class="card empty">No trips from this GL on the checklist yet.</div>'}</div>`)}
+  <div><div class="eye">Trips</div>${tr.length?tr.map(x=>`<button class="card trow" data-trip="${esc(x.id)}" style="margin-bottom:8px"><div class="row"><b>${esc(x.tour||"Tour")}</b>${x.state==="on"?'<span class="tag on">On tour</span>':x.state==="up"?'<span class="tag up">Upcoming</span>':'<span class="tag">Completed</span>'}</div><div class="row"><span>${fd(x.start)} · ${esc(x.days||"?")} days</span><span>${x.cp}/15 checkpoints · ${x.ph}/9 photos · ${x.report?"report ✓":"no report"}</span></div>${bar(x.pct)}<div class="row"><span>Checklist (GL)</span><b>${x.pct}%</b></div><div class="vline"><span>Verified by Admin: <b>${x.vp} / ${x.total||82}</b></span><span class="pend">${x.pend} pending</span></div></button>`).join(""):'<div class="card empty">No trips from this GL on the checklist yet.</div>'}</div>`)}
 
 async function openTripDr(id,silent){const M=model(DATA);const x=M.trips.find(t=>t.id===id);if(!x)return;openTrip=id;
- const head=`<div class="st"><div class="card"><small>Checklist</small><b>${x.pct}%</b></div><div class="card"><small>Checkpoints</small><b>${x.cp} / 15</b></div><div class="card"><small>Photos</small><b>${x.ph} / 9</b></div><div class="card"><small>Travel</small><b>${fd(x.start)}</b></div><div class="card"><small>Last update</small><b style="font-size:15px">${esc(ago(x.last))}</b></div><div class="card"><small>Trip report</small><b style="font-size:15px">${x.report?"Submitted":"Not yet"}</b></div></div>${bar(x.pct)}
-  <label class="tg"><input type="checkbox" id="onlyNot"> Show only items not done</label><div id="items"><div class="card empty">Loading checklist…</div></div>`;
+ const head=`<div class="st"><div class="card"><small>Checklist</small><b>${x.pct}%</b></div><div class="card"><small>Checkpoints</small><b>${x.cp} / 15</b></div><div class="card"><small>Photos</small><b>${x.ph} / 9</b></div><div class="card"><small>Travel</small><b>${fd(x.start)}</b></div><div class="card"><small>Last update</small><b style="font-size:15px">${esc(ago(x.last))}</b></div><div class="card"><small>Trip report</small><b style="font-size:15px">${x.report?"Submitted":"Not yet"}</b></div><div class="card" style="background:#e3f4e8;border-color:#bfe3cb"><small>Verified points</small><b style="color:var(--g)">${x.vp} / ${x.total||82}</b></div><div class="card" style="background:#fdf1dc;border-color:var(--amberl)"><small>Pending verification</small><b style="color:#8a4b12">${x.pend}</b></div><div class="card"><small>Not started</small><b>${Math.max(0,(x.total||82)-x.done)}</b></div></div>${bar(x.pct)}
+  <div class="legend card" style="border-bottom-width:1.5px"><span><i style="background:#e3f4e8;border:2px solid var(--ok)"></i>Verified &amp; approved</span><span><i style="background:#fde9c8;border:2px solid #d99a20"></i>Pending Admin verification</span><span><i style="background:#f2f1ee;border:2px solid #c9c6bd"></i>Not started</span></div>
+  <label class="tg">Show <select id="onlyNot" style="height:38px;border:1.5px solid var(--line);border-radius:8px;padding:0 8px;font-size:14px;background:#fff"><option value="all">All checkpoints</option><option value="pend">Pending verification</option><option value="not">Not started</option><option value="ok">Verified</option></select></label><div id="items"><div class="card empty">Loading checklist…</div></div>`;
  if(!silent||!dr.classList.contains("open"))openDr(x.gl,`${x.tour} · ${fd(x.start)} · ${x.days||"?"} days`,head);
- else{$("drT").textContent=x.gl;$("drS").textContent=`${x.tour} · ${fd(x.start)} · ${x.days||"?"} days`;const keep=$("onlyNot")&&$("onlyNot").checked;$("drB").innerHTML=head;if(keep)$("onlyNot").checked=true}
+ else{$("drT").textContent=x.gl;$("drS").textContent=`${x.tour} · ${fd(x.start)} · ${x.days||"?"} days`;const keep=$("onlyNot")?$("onlyNot").value:"all";$("drB").innerHTML=head;$("onlyNot").value=keep}
  $("onlyNot").addEventListener("change",()=>drawItems(openTripDr.items));
  try{const d=await api({action:"trip",id});if(openTrip!==id)return;openTripDr.items=d.items||[];drawItems(openTripDr.items)}catch(e){$("items").innerHTML='<div class="card empty">Could not load the checklist. Try Refresh.</div>'}}
-function drawItems(items){const only=$("onlyNot")&&$("onlyNot").checked;if(!items.length){$("items").innerHTML='<div class="card empty">No checklist data yet.</div>';return}
+const stOf=i=>i.done&&i.verified?"ok":i.done?"pend":"not";
+function drawItems(items){const f=$("onlyNot")?$("onlyNot").value:"all";if(!items.length){$("items").innerHTML='<div class="card empty">No checklist data yet.</div>';return}
  const groups=[];items.forEach(i=>{let g=groups.find(x=>x.s===i.section);if(!g)groups.push(g={s:i.section,l:[]});g.l.push(i)});
- $("items").innerHTML=groups.map(g=>{const d=g.l.filter(i=>i.done).length;const L=only?g.l.filter(i=>!i.done):g.l;if(!L.length)return"";
-  return `<div class="card grp"><h4><span>${esc(g.s)}</span><span>${d} / ${g.l.length}</span></h4>${L.map(i=>`<div class="it ${i.done?"d":"n"}"><span class="c">${i.done?"✓":""}</span><span>${esc(i.item)}</span><span class="at">${i.done?esc(i.at):""}</span></div>`).join("")}</div>`}).join("")||'<div class="card empty">Everything is done ✓</div>'}
+ $("items").innerHTML=groups.map(g=>{const v=g.l.filter(i=>stOf(i)==="ok").length,d=g.l.filter(i=>i.done).length;const L=f==="all"?g.l:g.l.filter(i=>stOf(i)===f);if(!L.length)return"";
+  return `<div class="card grp"><h4><span>${esc(g.s)}</span><span title="Ticked by GL · Verified by Admin">GL ${d} · ✓ ${v} / ${g.l.length}</span></h4>${L.map(i=>{const st=stOf(i);return `<div class="it ${st}"><span class="txt">${esc(i.item)}${i.done&&i.at?`<small>${esc(i.at)}</small>`:""}</span><span class="bx ${i.done?"y":""}" title="Ticked by Group Leader"><em>GL</em>${i.done?"✓":""}</span><span class="bx ${i.verified&&i.done?"y":i.verified?"w":""}" title="Verified by Admin"><em>Admin</em>${i.verified?"✓":""}</span><span class="stt">${st==="ok"?"Verified":st==="pend"?"Pending":"Not started"}</span></div>`}).join("")}</div>`}).join("")||'<div class="card empty">No checkpoints in this view.</div>'}
 
 document.addEventListener("click",e=>{const t=e.target.closest("[data-trip]");if(t){openTripDr(t.dataset.trip);return}const g=e.target.closest("[data-gl]");if(g)openGL(g.dataset.gl)});
 
