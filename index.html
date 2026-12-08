@@ -330,8 +330,8 @@ const S=[
  {h:"After leaving the Iraq border",items:["Expected arrival time in Najaf / Karbala","Breakfast status and time on arrival day","Izan card collection","Room numbers (now, or on reaching Faiz / hotel)"]},
  {h:"During the tour — well in advance",items:["Namaz timings","Breakfast / Lunch / Dinner timings","Majlis and other event timings","Internal transfer departure (Najaf ⇄ Karbala)","Departure time and location for Kuwait","Remind mumineen on visit visa to get their visa for returning to Kuwait"]}
 ]},
-{id:"report",nav:"Report to office",eye:"FHK Office group",title:"15 tour checkpoints",sub:"Post each update to FHK Office. Ticking records the time.",stamp:1,cards:[
- {h:"Checkpoints",numbered:1,items:["Wadaa departure","Abdali / Safwan border in / out","Bus departure from Safwan","Karbala / Najaf arrival","Najaf hotel room allocation & check-in","Pehli Ziyarat / Mawaid cards / Atraaf updates","Najaf – Karbala internal departure","Najaf / Karbala arrival & hotel check-in","Pehli Ziyarat / Mawaid cards / Atraaf Ziyarat","Medical / incident alerts","Return departure from Karbala","Return transit stops","Safwan / Abdali return border","Depart from Kuwait border","Sawaber arrival"],note:["","Post on the FHK WhatsApp group (FHK app in future). Share any other information or queries as needed."]}
+{id:"report",nav:"Report to office",eye:"FHK Office group",title:"16 tour checkpoints",sub:"Post each update to FHK Office. Ticking records the time.",stamp:1,cards:[
+ {h:"Checkpoints",numbered:1,items:["Wadaa departure","Abdali / Safwan border in / out","Bus departure from Safwan","Karbala / Najaf arrival","Najaf hotel room allocation & check-in","Pehli Ziyarat / Mawaid cards / Atraaf updates","Najaf – Karbala internal departure","Najaf / Karbala arrival & hotel check-in","Pehli Ziyarat / Mawaid cards / Atraaf Ziyarat","Medical / incident alerts","Return departure from Karbala","Return transit stops","Safwan / Abdali return border","Depart from Kuwait border","Feedback Google Form shared with zaereen","Sawaber arrival"],note:["","Post on the FHK WhatsApp group (FHK app in future). Share any other information or queries as needed."]}
 ]},
 {id:"photos",nav:"Photo updates",eye:"FHK Office group",title:"Photo updates",sub:"Send each photo as soon as it is taken.",stamp:1,cards:[
  {h:"Photos to send",numbered:1,items:["Group photo — from Sawaber, in the bus","Safwan border — bus photo with number plate","Karbala — Haram group photo","Karbala — Pehli Ziyarat / Atraaf group photo","Najaf — Haram group photo","Najaf — Pehli Ziyarat / Atraaf group photo","Najaf — Kufa Masjid photo","Return Istiqbaal photo","Any incident alert, with photo"]}
@@ -366,7 +366,8 @@ document.getElementById("secs").innerHTML=S.map(s=>{
   const steps=c.steps?`<ol class="steps">${c.steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>`:"";
   return `<div class="card box">${c.h?`<h3>${esc(c.h)}</h3>`:""}${c.note&&c.note[0]==="w"?note:""}${items}${steps}${c.note&&c.note[0]!=="w"?note:""}</div>`}).join("");
  return `<section class="sec" id="${s.id}"><header><div><div class="eye">${esc(s.eye)}</div><h2>${esc(s.title)}</h2><p class="sub">${esc(s.sub)}</p></div><span class="count" id="c-${s.id}"></span></header><div class="grid">${cards}</div></section>`}).join("");
-const stopNames=["Wadaa","Border","Safwan","Arrive","Najaf room","Ziyarat","Transfer","Check-in","Ziyarat","Alerts","Return","Transit","Border","Kuwait","Sawaber"];
+const stopNames=["Wadaa","Border","Safwan","Arrive","Najaf room","Ziyarat","Transfer","Check-in","Ziyarat","Alerts","Return","Transit","Border","Kuwait","Form","Sawaber"];
+const CPN=all.filter(x=>x.sec==="report").length;
 document.getElementById("stops").innerHTML=stopNames.map((n,i)=>`<div class="stop" id="st-${i}"><span>${i+1}</span>${esc(n)}</div>`).join("");
 const tn=document.getElementById("tname"),td=document.getElementById("tdate");
 function daysTo(v){if(!v)return null;const [y,m,d]=v.split("-").map(Number);const t=new Date();t.setHours(0,0,0,0);return Math.round((new Date(y,m-1,d)-t)/864e5)}
@@ -377,8 +378,8 @@ function render(){
  document.getElementById("fill").style.width=p+"%";document.getElementById("pct").textContent=p+"%";
  document.getElementById("all").textContent=p+"% complete";
  const cp=all.filter(x=>x.sec==="report"&&st.c[x.id]).length;
- document.getElementById("cp").textContent=cp+" / 15 reported";
- for(let i=0;i<15;i++)document.getElementById("st-"+i).classList.toggle("on",!!st.c["report-"+i]);
+ document.getElementById("cp").textContent=cp+" / "+CPN+" reported";
+ for(let i=0;i<CPN;i++)document.getElementById("st-"+i).classList.toggle("on",!!st.c["report-"+i]);
  document.getElementById("snav").innerHTML=S.map(s=>{const its=all.filter(x=>x.sec===s.id);const d=its.filter(x=>st.c[x.id]).length;return `<a href="#${s.id}" data-s="${s.id}" class="${d===its.length?"full":""}">${svg(s.id)}${esc(s.nav)}<em>${d}/${its.length}</em></a>`}).join("")+`<a href="#contacts" data-s="contacts">${svg("contacts")}Emergency</a><a href="#schedule" data-s="schedule">${svg("schedule")}GL schedule</a>`;
  document.getElementById("mnav").innerHTML=S.map(s=>{const its=all.filter(x=>x.sec===s.id);const d=its.filter(x=>st.c[x.id]).length;return `<a href="#${s.id}" data-s="${s.id}">${esc(s.nav)}<b>${d}/${its.length}</b></a>`}).join("")+`<a href="#contacts" data-s="contacts">Emergency</a><a href="#schedule" data-s="schedule">GL schedule</a>`;
  const nx=all.find(x=>!st.c[x.id]);
@@ -434,7 +435,7 @@ function counts(){const done=all.filter(x=>st.c[x.id]).length;return{done,total:
 let Q=[];try{Q=JSON.parse(localStorage.getItem(K+"-q"))||[]}catch(e){}
 const saveQ=()=>{try{localStorage.setItem(K+"-q",JSON.stringify(Q))}catch(e){}};
 function send(type,extra){const c=counts();const state=all.map(x=>{const v=st.c[x.id];return[x.id,secTitle(x.id),x.t,v?(typeof v==="string"?v:"✓"):""]});
- Q.push(Object.assign({type,state,tripId:st.tid,gl:glName(),tour:st.name||"",days:st.days||"",departure:st.date||"",done:c.done,total:c.total,pct:c.pct,checkpoints:c.cp,photos:c.ph,clientTime:new Date().toLocaleString("en-GB")},extra));if(Q.length>500)Q=Q.slice(-500);saveQ();flush()}
+ Q.push(Object.assign({type,state,tripId:st.tid,gl:glName(),tour:st.name||"",days:st.days||"",departure:st.date||"",done:c.done,total:c.total,pct:c.pct,checkpoints:c.cp,cpTotal:CPN,photos:c.ph,clientTime:new Date().toLocaleString("en-GB")},extra));if(Q.length>500)Q=Q.slice(-500);saveQ();flush()}
 let busy=false;
 async function flush(){if(busy||!ENDPOINT||!Q.length){syncUI();return}busy=true;syncUI();
  while(Q.length){try{await fetch(ENDPOINT,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(Q[0])});Q.shift();saveQ()}catch(e){break}}
@@ -499,12 +500,12 @@ document.getElementById("schBody").addEventListener("click",e=>{const b=e.target
  guardTrip({date:nb.date,gl:nb.gl},()=>{st.name=nb.name;st.date=nb.date;st.days=nb.days;if(nb.gl)st.gl=nb.gl;fillTrip();tripChanged();toast("Set as your trip — "+st.name);document.querySelector(".trip").scrollIntoView({block:"start"})})});
 const rdlg=document.getElementById("rdlg");
 document.getElementById("reportBtn").addEventListener("click",()=>{if(needTrip())return;const c=counts();const miss=all.filter(x=>!st.c[x.id]).length;
- document.getElementById("rsum").innerHTML=`<p style="margin:0 0 6px"><b>${esc(glName())}</b> · ${esc(st.name)}</p><p style="margin:0">${c.done}/${c.total} items done (${c.pct}%) · Checkpoints ${c.cp}/15 · Photos ${c.ph}/9${miss?`<br><span style="color:var(--warn)">${miss} item${miss>1?"s":""} not ticked will be listed in the report.</span>`:""}</p>`;
+ document.getElementById("rsum").innerHTML=`<p style="margin:0 0 6px"><b>${esc(glName())}</b> · ${esc(st.name)}</p><p style="margin:0">${c.done}/${c.total} items done (${c.pct}%) · Checkpoints ${c.cp}/${CPN} · Photos ${c.ph}/9${miss?`<br><span style="color:var(--warn)">${miss} item${miss>1?"s":""} not ticked will be listed in the report.</span>`:""}</p>`;
  try{rdlg.showModal()}catch(e){rdlg.setAttribute("open","")}});
 document.getElementById("rno").addEventListener("click",()=>rdlg.close());
 document.getElementById("ryes").addEventListener("click",()=>{rdlg.close();
  const missed=all.filter(x=>!st.c[x.id]).map(x=>secTitle(x.id)+": "+x.t).join(" | ");
- const cpTimes=Array.from({length:15},(_,i)=>{const v=st.c["report-"+i];return (i+1)+". "+label("report-"+i)+" — "+(typeof v==="string"?v:"not reported")}).join(" | ");
+ const cpTimes=Array.from({length:CPN},(_,i)=>{const v=st.c["report-"+i];return (i+1)+". "+label("report-"+i)+" — "+(typeof v==="string"?v:"not reported")}).join(" | ");
  send("report",{missed,checkpointTimes:cpTimes});st.reported=new Date().toLocaleString("en-GB");save();
  toast(ENDPOINT?"Trip report sent to FHK Office — jazakallah":"Report saved — office sheet not connected yet")});
 renderSch();

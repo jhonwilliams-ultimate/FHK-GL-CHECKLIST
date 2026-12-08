@@ -181,7 +181,7 @@ main{padding:26px 0 40px}
 .vline b{color:var(--g)}.vline .pend{font-weight:600}
 </style>
   <section class="sec" id="board">
-    <header><div><div class="eye">82-point score</div><h2>Leaderboard</h2><p class="sub">1 point per checkpoint ticked by the GL <b>and</b> verified by Admin. Maximum 82 per trip. Ranks update as Admin verifies.</p></div></header>
+    <header><div><div class="eye"><span id="ptsN">83</span>-point score</div><h2>Leaderboard</h2><p class="sub">1 point per checkpoint ticked by the GL <b>and</b> verified by Admin. Maximum <span id="ptsM">83</span> per trip. Ranks update as Admin verifies.</p></div></header>
     <div class="card t">
       <div class="tools"><select id="lbF" aria-label="Which trips"><option value="all">All trips</option><option value="month">Travel this month</option><option value="on">On tour now</option><option value="done">Completed tours</option></select></div>
       <div class="legend"><span><i style="background:#e3f4e8;border:2px solid var(--ok)"></i>Verified &amp; approved</span><span><i style="background:#fde9c8;border:2px solid #d99a20"></i>Pending Admin verification</span><span><i style="background:#f2f1ee;border:2px solid #c9c6bd"></i>Not started</span></div>
@@ -248,6 +248,8 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:10px 16px 30px
 {
 const API="https://script.google.com/macros/s/AKfycbxrf0DvNQEJsymys1JFg26nIgocuTN0DrtFMAO0XAcfAerRBRAIWv8kigxf5aGXgaeeow/exec";
 const GLS=window.FHK_GLS||[],SCH=window.FHK_SCH||[];
+const CPN=16;   /* office checkpoints per trip (keep in step with the GL checklist) */
+let TOTAL=83;   /* checklist items per trip = max points; updated from live data */
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const KP="fhk-dash-pin";let PIN="";try{PIN=localStorage.getItem(KP)||""}catch(e){}
@@ -290,6 +292,7 @@ function model(d){
 
 /* ---------- draw ---------- */
 function draw(d){DATA=d;const M=model(d),t=M.t;
+ const tots=d.trips.map(x=>x.total).filter(Boolean);if(tots.length)TOTAL=Math.max(...tots);$("ptsN").textContent=TOTAL;$("ptsM").textContent=TOTAL;
  const now=parseStamp(d.now.replace(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/,(m,y,mo,da,h,mi)=>`${da}-${MON[+mo-1]}-${y} ${h}:${mi}`));
  $("upd").textContent="Updated "+new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
  let hij="";try{hij=new Intl.DateTimeFormat("en-u-ca-islamic-umalqura",{day:"numeric",month:"long",year:"numeric"}).format(new Date()).replace(/\s?AH$/," H")+" · "}catch(e){}
@@ -306,10 +309,10 @@ function draw(d){DATA=d;const M=model(d),t=M.t;
  /* alerts */
  const al=[];
  M.sched.filter(r=>r.state!=="up"&&days(r.e,t)<=3&&!r.trip).forEach(r=>al.push({lvl:"",t:`${r.gl}`,s:`${r.state==="on"?"On tour now":"Tour ended "+fd(r.e)} · travel ${fd(r.s)} · Bus ${r.bus} — checklist not started on the site`,tag:'<span class="tag bad">No checklist</span>'}));
- live.forEach(x=>{const d=parseStamp(x.last);if(d&&Date.now()-d>6*36e5)al.push({lvl:"m",t:x.gl,s:`On tour · last update ${ago(x.last)} · ${x.cp}/15 checkpoints reported`,tag:'<span class="tag up">Quiet 6h+</span>',id:x.id})});
+ live.forEach(x=>{const d=parseStamp(x.last);if(d&&Date.now()-d>6*36e5)al.push({lvl:"m",t:x.gl,s:`On tour · last update ${ago(x.last)} · ${x.cp}/${CPN} checkpoints reported`,tag:'<span class="tag up">Quiet 6h+</span>',id:x.id})});
  fin.filter(x=>!x.report&&days(x.end,t)<=7).forEach(x=>al.push({lvl:"m",t:x.gl,s:`Tour ended ${fd(x.end)} · checklist ${x.pct}% — trip report not submitted`,tag:'<span class="tag up">No report</span>',id:x.id}));
  M.trips.filter(x=>x.state==="done"&&x.pend>0&&days(x.end,t)<=14).forEach(x=>al.push({lvl:"m",t:x.gl,s:`Tour ended ${fd(x.end)} · ${x.pend} checkpoint${x.pend===1?"":"s"} ticked by the GL waiting for Admin verification`,tag:'<span class="tag up">Verify</span>',id:x.id}));
- fin.filter(x=>x.pct<80&&days(x.end,t)<=7).forEach(x=>al.push({lvl:"",t:x.gl,s:`Tour ended ${fd(x.end)} · only ${x.pct}% of the checklist done (${x.cp}/15 checkpoints)`,tag:'<span class="tag bad">Low checklist</span>',id:x.id}));
+ fin.filter(x=>x.pct<80&&days(x.end,t)<=7).forEach(x=>al.push({lvl:"",t:x.gl,s:`Tour ended ${fd(x.end)} · only ${x.pct}% of the checklist done (${x.cp}/${CPN} checkpoints)`,tag:'<span class="tag bad">Low checklist</span>',id:x.id}));
  $("cA").textContent=al.length;
  $("alertList").innerHTML=al.length?al.map(a=>`<div class="card al ${a.lvl}" ${a.id?`data-trip="${esc(a.id)}" style="cursor:pointer"`:""}><div class="t"><b>${esc(a.t)}</b><small>${esc(a.s)}</small></div>${a.tag}</div>`).join(""):'<div class="card empty">All good — nothing needs attention right now.</div>';
 
@@ -317,9 +320,9 @@ function draw(d){DATA=d;const M=model(d),t=M.t;
  $("liveList").innerHTML=live.length?live.sort((a,b)=>a.start-b.start).map(x=>{const dn=days(x.start,t)+1;return `<button class="card lc" data-trip="${esc(x.id)}">
   <div class="h"><div><h3>${esc(x.gl)}</h3><div class="tour">${esc(x.tour)} · ${fd(x.start)}</div></div><span class="tag on">Day ${dn} of ${esc(x.days||"?")}</span></div>
   <div><div class="lbl"><span>Checklist</span><b>${x.pct}% · ${x.done}/${x.total}</b></div>${bar(x.pct)}</div>
-  <div><div class="lbl"><span>Office checkpoints</span><b>${x.cp} / 15</b></div><div class="dots">${Array.from({length:15},(_,i)=>`<i class="${i<x.cp?"on":""}"></i>`).join("")}</div></div>
+  <div><div class="lbl"><span>Office checkpoints</span><b>${x.cp} / ${CPN}</b></div><div class="dots" style="grid-template-columns:repeat(${CPN},minmax(0,1fr))">${Array.from({length:CPN},(_,i)=>`<i class="${i<x.cp?"on":""}"></i>`).join("")}</div></div>
   <div><div class="lbl"><span>Photo updates</span><b>${x.ph} / 9</b></div><div class="dots p">${Array.from({length:9},(_,i)=>`<i class="${i<x.ph?"on":""}"></i>`).join("")}</div></div>
-  <div class="vline"><span>Verified by Admin: <b>${x.vp} / ${x.total||82}</b></span>${x.pend?`<span class="pend">${x.pend} pending</span>`:'<span>0 pending</span>'}</div>
+  <div class="vline"><span>Verified by Admin: <b>${x.vp} / ${x.total||TOTAL}</b></span>${x.pend?`<span class="pend">${x.pend} pending</span>`:'<span>0 pending</span>'}</div>
   <div class="last">Last: <b>${esc(x.lastItem||"—")}</b> · ${esc(ago(x.last))}</div></button>`}).join(""):'<div class="card empty">No GL is on tour today.</div>';
 
  /* schedule */
@@ -338,7 +341,7 @@ function drawLB(){if(!DATA)return;const M=model(DATA),t=M.t,f=$("lbF").value;
  let L=M.trips.filter(x=>f==="all"||(f==="on"&&x.state==="on")||(f==="done"&&x.state==="done")||(f==="month"&&x.start&&x.start.getMonth()===t.getMonth()&&x.start.getFullYear()===t.getFullYear()));
  L.sort((a,b)=>b.vp-a.vp||(b.start||0)-(a.start||0));
  let rank=0,prev=null;L.forEach((x,i)=>{if(x.vp!==prev){rank=i+1;prev=x.vp}x.rank=rank});
- $("lbBody").innerHTML=L.map(x=>{const tot=x.total||82,pc=Math.round(x.vp/tot*100);return `<tr class="click" data-trip="${esc(x.id)}"><td class="k" data-l="Rank"><span class="rank ${x.rank<=3?"r"+x.rank:""}">${x.rank}</span></td><td data-l="GL">${esc(x.gl)} ${x.state==="on"?'<span class="tag on" style="margin-left:6px">On tour</span>':""}</td><td data-l="Trip">${esc(x.tour||"Tour")}<br><span style="color:var(--mute);font-size:13px">${fd(x.start)}</span></td><td data-l="Verified points"><div class="mini">${bar(pc)}<span class="pts">${x.vp} <small>/ ${tot}</small></span></div></td><td class="num" data-l="Pending">${x.pend?`<span class="pend">${x.pend}</span>`:"0"}</td><td class="num r" data-l="Completion"><b>${pc}%</b></td></tr>`}).join("")||'<tr><td colspan="6" class="empty">No trips to rank yet.</td></tr>'}
+ $("lbBody").innerHTML=L.map(x=>{const tot=x.total||TOTAL,pc=Math.round(x.vp/tot*100);return `<tr class="click" data-trip="${esc(x.id)}"><td class="k" data-l="Rank"><span class="rank ${x.rank<=3?"r"+x.rank:""}">${x.rank}</span></td><td data-l="GL">${esc(x.gl)} ${x.state==="on"?'<span class="tag on" style="margin-left:6px">On tour</span>':""}</td><td data-l="Trip">${esc(x.tour||"Tour")}<br><span style="color:var(--mute);font-size:13px">${fd(x.start)}</span></td><td data-l="Verified points"><div class="mini">${bar(pc)}<span class="pts">${x.vp} <small>/ ${tot}</small></span></div></td><td class="num" data-l="Pending">${x.pend?`<span class="pend">${x.pend}</span>`:"0"}</td><td class="num r" data-l="Completion"><b>${pc}%</b></td></tr>`}).join("")||'<tr><td colspan="6" class="empty">No trips to rank yet.</td></tr>'}
 $("lbF").addEventListener("change",drawLB);
 
 function glStats(){const M=model(DATA);const names=new Set([...GLS,...M.trips.map(x=>x.gl).filter(Boolean)]);
@@ -349,7 +352,7 @@ function glStats(){const M=model(DATA);const names=new Set([...GLS,...M.trips.ma
 function drawGL(){if(!DATA)return;const q=$("q").value.trim().toLowerCase(),so=$("sort").value;
  let L=glStats().filter(g=>!q||g.n.toLowerCase().includes(q));
  L.sort(so==="name"?(a,b)=>a.n.localeCompare(b.n):so==="avg"?(a,b)=>(b.avg??-1)-(a.avg??-1):so==="last"?(a,b)=>(b.last||0)-(a.last||0):(a,b)=>b.trips-a.trips||a.n.localeCompare(b.n));
- $("glBody").innerHTML=L.map(g=>`<tr class="click" data-gl="${esc(g.n)}"><td class="k" data-l="GL">${esc(g.n)} ${g.live?'<span class="tag on" style="margin-left:6px">On tour</span>':""}</td><td class="num" data-l="Trips tracked">${g.trips}</td><td class="num" data-l="Scheduled">${g.sc}</td><td data-l="Avg checklist">${g.avg==null?"—":`<div class="mini">${bar(g.avg)}<b>${g.avg}%</b></div>`}</td><td class="num" data-l="Avg checkpoints">${g.cp==null?"—":g.cp+" / 15"}</td><td class="num" data-l="Reports">${g.fin?g.rep+" / "+g.fin:"—"}</td><td class="num" data-l="Verified pts">${g.vp}</td><td class="nw" data-l="Last trip">${g.last?fd(g.last):"—"}</td></tr>`).join("")||'<tr><td colspan="8" class="empty">No GL matches.</td></tr>'}
+ $("glBody").innerHTML=L.map(g=>`<tr class="click" data-gl="${esc(g.n)}"><td class="k" data-l="GL">${esc(g.n)} ${g.live?'<span class="tag on" style="margin-left:6px">On tour</span>':""}</td><td class="num" data-l="Trips tracked">${g.trips}</td><td class="num" data-l="Scheduled">${g.sc}</td><td data-l="Avg checklist">${g.avg==null?"—":`<div class="mini">${bar(g.avg)}<b>${g.avg}%</b></div>`}</td><td class="num" data-l="Avg checkpoints">${g.cp==null?"—":g.cp+" / "+CPN}</td><td class="num" data-l="Reports">${g.fin?g.rep+" / "+g.fin:"—"}</td><td class="num" data-l="Verified pts">${g.vp}</td><td class="nw" data-l="Last trip">${g.last?fd(g.last):"—"}</td></tr>`).join("")||'<tr><td colspan="8" class="empty">No GL matches.</td></tr>'}
 $("q").addEventListener("input",drawGL);$("sort").addEventListener("change",drawGL);
 
 /* ---------- drawer ---------- */
@@ -362,12 +365,12 @@ function openGL(n){const M=model(DATA);const g=glStats().find(x=>x.n===n);const 
  const up=M.sched.filter(r=>r.state==="up"&&String(r.gl).toLowerCase().split(/\s+or\s+/).includes(n.toLowerCase()));
  openTrip=null;
  openDr(n,`${g.trips} trip${g.trips===1?"":"s"} tracked · ${g.sc} on the schedule`,`
-  <div class="st"><div class="card"><small>Avg checklist</small><b>${g.avg==null?"—":g.avg+"%"}</b></div><div class="card"><small>Avg checkpoints</small><b>${g.cp==null?"—":g.cp+" / 15"}</b></div><div class="card"><small>Reports</small><b>${g.fin?g.rep+" / "+g.fin:"—"}</b></div></div>
+  <div class="st"><div class="card"><small>Avg checklist</small><b>${g.avg==null?"—":g.avg+"%"}</b></div><div class="card"><small>Avg checkpoints</small><b>${g.cp==null?"—":g.cp+" / "+CPN}</b></div><div class="card"><small>Reports</small><b>${g.fin?g.rep+" / "+g.fin:"—"}</b></div></div>
   ${up.length?`<div><div class="eye">Upcoming on schedule</div>${up.map(r=>`<div class="card" style="padding:10px 14px;margin-bottom:6px">${fd(r.s)} · ${r.nd} days · Bus ${esc(r.bus)}</div>`).join("")}</div>`:""}
-  <div><div class="eye">Trips</div>${tr.length?tr.map(x=>`<button class="card trow" data-trip="${esc(x.id)}" style="margin-bottom:8px"><div class="row"><b>${esc(x.tour||"Tour")}</b>${x.state==="on"?'<span class="tag on">On tour</span>':x.state==="up"?'<span class="tag up">Upcoming</span>':'<span class="tag">Completed</span>'}</div><div class="row"><span>${fd(x.start)} · ${esc(x.days||"?")} days</span><span>${x.cp}/15 checkpoints · ${x.ph}/9 photos · ${x.report?"report ✓":"no report"}</span></div>${bar(x.pct)}<div class="row"><span>Checklist (GL)</span><b>${x.pct}%</b></div><div class="vline"><span>Verified by Admin: <b>${x.vp} / ${x.total||82}</b></span><span class="pend">${x.pend} pending</span></div></button>`).join(""):'<div class="card empty">No trips from this GL on the checklist yet.</div>'}</div>`)}
+  <div><div class="eye">Trips</div>${tr.length?tr.map(x=>`<button class="card trow" data-trip="${esc(x.id)}" style="margin-bottom:8px"><div class="row"><b>${esc(x.tour||"Tour")}</b>${x.state==="on"?'<span class="tag on">On tour</span>':x.state==="up"?'<span class="tag up">Upcoming</span>':'<span class="tag">Completed</span>'}</div><div class="row"><span>${fd(x.start)} · ${esc(x.days||"?")} days</span><span>${x.cp}/${CPN} checkpoints · ${x.ph}/9 photos · ${x.report?"report ✓":"no report"}</span></div>${bar(x.pct)}<div class="row"><span>Checklist (GL)</span><b>${x.pct}%</b></div><div class="vline"><span>Verified by Admin: <b>${x.vp} / ${x.total||TOTAL}</b></span><span class="pend">${x.pend} pending</span></div></button>`).join(""):'<div class="card empty">No trips from this GL on the checklist yet.</div>'}</div>`)}
 
 async function openTripDr(id,silent){const M=model(DATA);const x=M.trips.find(t=>t.id===id);if(!x)return;openTrip=id;
- const head=`<div class="st"><div class="card"><small>Checklist</small><b>${x.pct}%</b></div><div class="card"><small>Checkpoints</small><b>${x.cp} / 15</b></div><div class="card"><small>Photos</small><b>${x.ph} / 9</b></div><div class="card"><small>Travel</small><b>${fd(x.start)}</b></div><div class="card"><small>Last update</small><b style="font-size:15px">${esc(ago(x.last))}</b></div><div class="card"><small>Trip report</small><b style="font-size:15px">${x.report?"Submitted":"Not yet"}</b></div><div class="card" style="background:#e3f4e8;border-color:#bfe3cb"><small>Verified points</small><b style="color:var(--g)">${x.vp} / ${x.total||82}</b></div><div class="card" style="background:#fdf1dc;border-color:var(--amberl)"><small>Pending verification</small><b style="color:#8a4b12">${x.pend}</b></div><div class="card"><small>Not started</small><b>${Math.max(0,(x.total||82)-x.done)}</b></div></div>${bar(x.pct)}
+ const head=`<div class="st"><div class="card"><small>Checklist</small><b>${x.pct}%</b></div><div class="card"><small>Checkpoints</small><b>${x.cp} / ${CPN}</b></div><div class="card"><small>Photos</small><b>${x.ph} / 9</b></div><div class="card"><small>Travel</small><b>${fd(x.start)}</b></div><div class="card"><small>Last update</small><b style="font-size:15px">${esc(ago(x.last))}</b></div><div class="card"><small>Trip report</small><b style="font-size:15px">${x.report?"Submitted":"Not yet"}</b></div><div class="card" style="background:#e3f4e8;border-color:#bfe3cb"><small>Verified points</small><b style="color:var(--g)">${x.vp} / ${x.total||TOTAL}</b></div><div class="card" style="background:#fdf1dc;border-color:var(--amberl)"><small>Pending verification</small><b style="color:#8a4b12">${x.pend}</b></div><div class="card"><small>Not started</small><b>${Math.max(0,(x.total||TOTAL)-x.done)}</b></div></div>${bar(x.pct)}
   <div class="legend card" style="border-bottom-width:1.5px"><span><i style="background:#e3f4e8;border:2px solid var(--ok)"></i>Verified &amp; approved</span><span><i style="background:#fde9c8;border:2px solid #d99a20"></i>Pending Admin verification</span><span><i style="background:#f2f1ee;border:2px solid #c9c6bd"></i>Not started</span></div>
   <label class="tg">Show <select id="onlyNot" style="height:38px;border:1.5px solid var(--line);border-radius:8px;padding:0 8px;font-size:14px;background:#fff"><option value="all">All checkpoints</option><option value="pend">Pending verification</option><option value="not">Not started</option><option value="ok">Verified</option></select></label><div id="items"><div class="card empty">Loading checklist…</div></div>`;
  if(!silent||!dr.classList.contains("open"))openDr(x.gl,`${x.tour} · ${fd(x.start)} · ${x.days||"?"} days`,head);

@@ -10,7 +10,7 @@ Live site: https://jhonwilliams-ultimate.github.io/FHK-GL-CHECKLIST/
 ## Admin verification & leaderboard
 - Each GL tab: column A **Done by GL** (filled by the site), column B **Verified by Admin** (Admin ticks in the sheet — never overwritten by the site).
 - Row colours: green = ticked by GL and verified · orange = ticked by GL, waiting for Admin · grey = not done.
-- 1 point per checkpoint only when both are ticked (max 82 per trip). Shown live in the **Leaderboard** tab, the Trips tab (Verified points / Pending verification / Verified %), and the dashboard Leaderboard.
+- 1 point per checkpoint only when both are ticked (max 83 per trip). Shown live in the **Leaderboard** tab, the Trips tab (Verified points / Pending verification / Verified %), and the dashboard Leaderboard.
 
 ## Management dashboard
 - Address: https://jhonwilliams-ultimate.github.io/FHK-GL-CHECKLIST/dashboard.html
@@ -45,7 +45,7 @@ The trip card on the site then shows **"Connected to FHK Office sheet"** with a 
 ## What the office sees
 | Sheet | Contents |
 |---|---|
-| Trips | One row per GL trip: GL, tour name, days, departure, % complete, checkpoints (x/15), photos (x/9), last item ticked, report submitted time, link to the GL's tab |
+| Trips | One row per GL trip: GL, tour name, days, departure, % complete, checkpoints (x/16), photos (x/9), last item ticked, report submitted time, link to the GL's tab |
 | *GL name · travel date* | One tab per GL trip with the full checklist: ticked items green with a check mark and time, not-done items grey |
 | Activity log | Every tick and untick, with Kuwait time and phone time |
 | Trip reports | Final report from each GL: score, items not ticked, the time of every checkpoint |

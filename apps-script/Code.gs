@@ -36,14 +36,14 @@ const FIRST_ITEM_ROW = 7;
 const HEAD = {
   'Trips': ['Trip ID', 'GL name', 'Tour name', 'Tour days', 'Departure date',
             'First update', 'Last update', 'Items done', 'Total items', '% complete',
-            'Checkpoints (of 15)', 'Photos (of 9)', 'Last item ticked', 'Report submitted', 'GL tab',
+            'Checkpoints (of 16)', 'Photos (of 9)', 'Last item ticked', 'Report submitted', 'GL tab',
             'Verified points', 'Pending verification', 'Verified %'],
   'Leaderboard': ['Rank', 'GL name', 'Tour name', 'Travel date', 'Verified points', 'Pending verification',
                   'Completion % (verified)', 'Trip ID'],
   'Activity log': ['Received (Kuwait time)', 'GL name', 'Tour name', 'Departure date', 'Tour days',
                    'Section', 'Item', 'Status', 'Phone time', '% complete', 'Trip ID'],
   'Trip reports': ['Received (Kuwait time)', 'GL name', 'Tour name', 'Departure date', 'Tour days',
-                   'Items done', '% complete', 'Checkpoints (of 15)', 'Photos (of 9)',
+                   'Items done', '% complete', 'Checkpoints (of 16)', 'Photos (of 9)',
                    'Items not ticked', 'Checkpoint times', 'Trip ID']
 };
 
@@ -141,7 +141,7 @@ function doPost(e) {
     }
     if (d.type === 'report') {
       sheet_(ss, 'Trip reports').appendRow([now, clean_(d.gl), clean_(d.tour), clean_(d.departure), clean_(d.days),
-        num_(d.done) + ' / ' + num_(d.total), num_(d.pct) + '%', num_(d.checkpoints) + ' / 15', num_(d.photos) + ' / 9',
+        num_(d.done) + ' / ' + num_(d.total), num_(d.pct) + '%', num_(d.checkpoints) + ' / ' + (num_(d.cpTotal) || 16), num_(d.photos) + ' / 9',
         clean_(d.missed, 5000) || 'None — all done', clean_(d.checkpointTimes, 5000), tripId]);
     }
     const trips = sheet_(ss, 'Trips');
@@ -230,7 +230,7 @@ function glTab_(ss, d, prevName, now, reportTime) {
     clean_(d.departure) ? tabName_(d).split(' · ')[1] : 'Not set',
     clean_(d.days) ? clean_(d.days) + ' days' : '—',
     pct + '%  (' + num_(d.done) + ' / ' + num_(d.total) + ')',
-    num_(d.checkpoints) + ' / 15',
+    num_(d.checkpoints) + ' / ' + (num_(d.cpTotal) || 16),
     num_(d.photos) + ' / 9',
     now,
     reportTime || 'Not yet'
