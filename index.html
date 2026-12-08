@@ -294,6 +294,7 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
 
 <dialog id="dlg"><h3>Start a new trip?</h3><div>This clears every tick, time stamp, tour name and date on this phone.</div><div class="row"><button class="btn o" id="no">Cancel</button><button class="btn" id="yes">Clear all</button></div></dialog>
 <dialog id="rdlg"><h3>Submit trip report?</h3><div id="rsum"></div><div class="row"><button class="btn o" id="rno">Cancel</button><button class="btn" id="ryes">Submit</button></div></dialog>
+<dialog id="ndlg"><h3>Is this a new trip?</h3><div id="nmsg"></div><div class="row" style="flex-wrap:wrap"><button class="btn o" id="nkeep">No, just correct it</button><button class="btn" id="nnew">Yes, start new trip</button></div></dialog>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -404,11 +405,26 @@ const glName=()=>st.gl==="__other"?(st.glOther||"").trim():(st.gl||"");
 const newId=()=>"T"+Date.now().toString(36).toUpperCase()+Math.random().toString(36).slice(2,5).toUpperCase();
 if(!st.tid){st.tid=newId();save()}
 let tripT;const tripChanged=()=>{save();render();clearTimeout(tripT);tripT=setTimeout(()=>{if(glName()&&st.name&&st.date)send("trip",{})},1500)};
-tg.addEventListener("change",()=>{st.gl=tg.value;tgo.hidden=st.gl!=="__other";if(!tgo.hidden)tgo.focus();tg.classList.remove("miss");tripChanged()});
+/* Changing GL name or travel date on a trip that already has ticks = probably a new trip */
+const ndlg=document.getElementById("ndlg");let pendingTrip=null;
+const prettyDate=v=>{if(!v)return"no date";const [y,m,d]=v.split("-").map(Number);return new Date(y,m-1,d).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})};
+function guardTrip(next,apply,revert){
+ const c=counts();const nextGl=next.gl===undefined?glName():(next.gl==="__other"?(st.glOther||""):next.gl);const nextDate=next.date===undefined?st.date:next.date;
+ const changed=(next.gl!==undefined&&next.gl!==st.gl)||(next.date!==undefined&&next.date!==st.date);
+ if(!c.done||!changed){apply();return}
+ pendingTrip={apply,revert};
+ document.getElementById("nmsg").innerHTML=`<p style="margin:0 0 8px">This phone has <b>${c.done} ticked items</b> for <b>${esc(glName()||"—")}</b> · ${esc(prettyDate(st.date))}.</p><p style="margin:0 0 8px">You are changing it to <b>${esc(nextGl||"—")}</b> · ${esc(prettyDate(nextDate))}.</p><p style="margin:0;color:var(--mute);font-size:14.5px">Start a new trip to begin a fresh checklist. The last trip stays saved in the FHK Office sheet.</p>`;
+ try{ndlg.showModal()}catch(e){ndlg.setAttribute("open","")}}
+document.getElementById("nnew").addEventListener("click",()=>{const p=pendingTrip;pendingTrip=null;ndlg.close();if(!p)return;
+ if(tripT){clearTimeout(tripT);tripT=null;if(glName()&&st.name&&st.date)send("trip",{})}
+ st={c:{},gl:st.gl,glOther:st.glOther,name:st.name,days:st.days,date:st.date,tid:newId()};p.apply();toast("New trip started — fresh checklist")});
+document.getElementById("nkeep").addEventListener("click",()=>{const p=pendingTrip;pendingTrip=null;ndlg.close();if(p)p.apply()});
+ndlg.addEventListener("cancel",()=>{const p=pendingTrip;pendingTrip=null;if(p&&p.revert)p.revert()});
+tg.addEventListener("change",()=>{const v=tg.value;guardTrip({gl:v},()=>{st.gl=v;fillTrip();if(st.gl==="__other")tgo.focus();tg.classList.remove("miss");tripChanged()},()=>fillTrip())});
 tgo.addEventListener("input",()=>{st.glOther=tgo.value;tgo.classList.remove("miss");tripChanged()});
 tn.addEventListener("input",()=>{st.name=tn.value;tn.classList.remove("miss");tripChanged()});
 tdy.addEventListener("input",()=>{st.days=tdy.value;tripChanged()});
-td.addEventListener("change",()=>{st.date=td.value;td.classList.remove("miss");tripChanged()});
+td.addEventListener("change",()=>{const v=td.value;guardTrip({date:v},()=>{st.date=v;fillTrip();td.classList.remove("miss");tripChanged()},()=>fillTrip())});
 function needTrip(){const miss=[];if(!glName())miss.push(st.gl==="__other"?tgo:tg);if(!(st.name||"").trim())miss.push(tn);if(!st.date)miss.push(td);
  if(!miss.length)return false;miss.forEach(x=>x.classList.add("miss"));document.querySelector(".trip").scrollIntoView({block:"start"});setTimeout(()=>miss[0].focus({preventScroll:true}),400);toast("First fill in your name, tour name and travel date");return true}
 const label=id=>{const it=all.find(x=>x.id===id);return it?it.t:id};
@@ -497,7 +513,8 @@ function renderSch(){
 document.getElementById("q").addEventListener("input",renderSch);
 document.getElementById("showPast").addEventListener("change",renderSch);
 document.getElementById("schBody").addEventListener("click",e=>{const b=e.target.closest(".mine");if(!b)return;
- st.name=b.dataset.n;st.date=b.dataset.d;st.days=b.dataset.days;if(GLS.includes(b.dataset.gl))st.gl=b.dataset.gl;fillTrip();tripChanged();toast("Set as your trip — "+st.name);document.querySelector(".trip").scrollIntoView({block:"start"})});
+ const nb={name:b.dataset.n,date:b.dataset.d,days:b.dataset.days,gl:GLS.includes(b.dataset.gl)?b.dataset.gl:undefined};
+ guardTrip({date:nb.date,gl:nb.gl},()=>{st.name=nb.name;st.date=nb.date;st.days=nb.days;if(nb.gl)st.gl=nb.gl;fillTrip();tripChanged();toast("Set as your trip — "+st.name);document.querySelector(".trip").scrollIntoView({block:"start"})})});
 const rdlg=document.getElementById("rdlg");
 document.getElementById("reportBtn").addEventListener("click",()=>{if(needTrip())return;const c=counts();const miss=all.filter(x=>!st.c[x.id]).length;
  document.getElementById("rsum").innerHTML=`<p style="margin:0 0 6px"><b>${esc(glName())}</b> · ${esc(st.name)}</p><p style="margin:0">${c.done}/${c.total} items done (${c.pct}%) · Checkpoints ${c.cp}/15 · Photos ${c.ph}/9${miss?`<br><span style="color:var(--warn)">${miss} item${miss>1?"s":""} not ticked will be listed in the report.</span>`:""}</p>`;
