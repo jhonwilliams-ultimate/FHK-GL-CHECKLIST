@@ -195,7 +195,7 @@ function build_(sh, n) {
   ]);
   items.setBorder(true, true, true, true, false, true, '#ffffff', SpreadsheetApp.BorderStyle.SOLID_THICK);
 
-  sh.setColumnWidth(1, 70); sh.setColumnWidth(2, 210); sh.setColumnWidth(3, 470); sh.setColumnWidth(4, 130);
+  sh.setColumnWidth(1, 110); sh.setColumnWidth(2, 210); sh.setColumnWidth(3, 470); sh.setColumnWidth(4, 130);
   sh.setColumnWidth(5, 90); sh.setColumnWidth(6, 140); sh.setColumnWidth(7, 140);
   sh.setFrozenRows(6);
   sh.protect().setDescription('Filled by the GL checklist site').setWarningOnly(true);
