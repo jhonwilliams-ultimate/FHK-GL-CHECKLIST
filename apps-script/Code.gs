@@ -132,6 +132,8 @@ function doPost(e) {
     const d = JSON.parse(e.postData.contents);
     const ss = book_();
     const now = Utilities.formatDate(new Date(), TZ, 'dd-MMM-yyyy HH:mm');
+    applyChecklist_(ss, d);
+    if (d.type === 'checklist') return out_('ok');
     const tripId = clean_(d.tripId);
     if (!tripId) return out_('missing trip');
 
@@ -154,6 +156,52 @@ function doPost(e) {
     return out_('error: ' + err);
   } finally {
     lock.releaseLock();
+  }
+}
+
+/* ---------- Master checklist ----------
+   The newest checklist seen from the site is kept in Script properties (CHECKLIST).
+   - A newer site with more items: every existing GL tab is upgraded (new rows added, all GL/Admin ticks kept).
+   - An older, cached site with fewer items: its ticks are mapped onto the master list, so tabs never shrink. */
+function keyOf_(sec, item) { return String(item).trim(); }  // items are unique; section titles can change
+function checklist_() {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('CHECKLIST') || 'null'); } catch (e) { return null; }
+}
+function applyChecklist_(ss, d) {
+  if (!Array.isArray(d.state) || !d.state.length) return;
+  const inc = d.state.map(s => [clean_(s[1]), clean_(s[2])]);
+  let c = checklist_();
+  if (!c || inc.length >= c.length) {
+    if (!c || JSON.stringify(c) !== JSON.stringify(inc)) {
+      PropertiesService.getScriptProperties().setProperty('CHECKLIST', JSON.stringify(inc));
+      if (c) upgradeAll_(ss, inc);
+    }
+    c = inc;
+  } else {
+    const by = {};
+    d.state.forEach(s => { by[keyOf_(clean_(s[1]), clean_(s[2]))] = s[3]; });
+    d.state = c.map((k, i) => ['m' + i, k[0], k[1], by[keyOf_(k[0], k[1])] || '']);
+  }
+  d.total = c.length;
+  d.done = d.state.filter(s => s[3]).length;
+  d.pct = Math.round(d.done / d.total * 100);
+}
+/** Brings every existing GL tab onto the master list. Keeps Done by GL, Verified by Admin and times per item. */
+function upgradeAll_(ss, c) {
+  const tr = sheet_(ss, 'Trips');
+  for (let r = 2; r <= tr.getLastRow(); r++) {
+    const name = tr.getRange(r, 15).getDisplayValue();
+    const sh = name && ss.getSheetByName(name);
+    if (!sh || String(sh.getRange(6, 2).getValue()) !== ADMIN_HEAD || sh.getLastRow() < FIRST_ITEM_ROW) continue;
+    const v = sh.getRange(FIRST_ITEM_ROW, 1, sh.getLastRow() - FIRST_ITEM_ROW + 1, 5).getValues().filter(x => x[3]);
+    if (v.length === c.length && v.every((x, i) => keyOf_(x[2], x[3]) === keyOf_(c[i][0], c[i][1]))) continue;
+    const by = {}; v.forEach(x => { by[keyOf_(x[2], x[3])] = x; });
+    ensureLayout_(sh, c.length);
+    const rows = c.map(k => { const x = by[keyOf_(k[0], k[1])]; return [x ? x[0] === true : false, x ? x[1] === true : false, k[0], k[1], x ? x[4] : '']; });
+    sh.getRange(FIRST_ITEM_ROW, 1, rows.length, 5).setValues(rows);
+    const done = rows.filter(x => x[0]).length, pct = Math.round(done / c.length * 100);
+    sh.getRange('C3').setValue(pct + '%  (' + done + ' / ' + c.length + ')');
+    tr.getRange(r, 8, 1, 3).setValues([[done, c.length, pct + '%']]);
   }
 }
 
@@ -241,13 +289,14 @@ function glTab_(ss, d, prevName, now, reportTime) {
   const n = state.length;
   ensureLayout_(sh, n);
   const keys = state.map(s => clean_(s[1]) + '\u0001' + clean_(s[2]));
+  const ikey = state.map(s => keyOf_('', clean_(s[2])));
   const cur = sh.getRange(FIRST_ITEM_ROW, 3, n, 2).getValues();
   if (!cur.every((r, i) => String(r[0]) + '\u0001' + String(r[1]) === keys[i])) {
     // Item list is new or has changed order: carry each Admin tick over by item, then write the item text
     const ver = {};
     if (sh.getLastRow() >= FIRST_ITEM_ROW) sh.getRange(FIRST_ITEM_ROW, 2, sh.getLastRow() - FIRST_ITEM_ROW + 1, 3).getValues()
-      .forEach(r => { if (r[2]) ver[String(r[1]) + '\u0001' + String(r[2])] = r[0] === true; });
-    sh.getRange(FIRST_ITEM_ROW, 2, n, 1).setValues(keys.map(k => [ver[k] === true]));
+      .forEach(r => { if (r[2]) ver[keyOf_('', r[2])] = r[0] === true; });
+    sh.getRange(FIRST_ITEM_ROW, 2, n, 1).setValues(ikey.map(k => [ver[k] === true]));
     sh.getRange(FIRST_ITEM_ROW, 3, n, 2).setValues(state.map(s => [clean_(s[1]), clean_(s[2])]));
   }
   sh.getRange(FIRST_ITEM_ROW, 1, n, 1).setValues(state.map(s => [!!s[3]]));

@@ -12,6 +12,10 @@ Live site: https://jhonwilliams-ultimate.github.io/FHK-GL-CHECKLIST/
 - Row colours: green = ticked by GL and verified · orange = ticked by GL, waiting for Admin · grey = not done.
 - 1 point per checkpoint only when both are ticked (max 83 per trip). Shown live in the **Leaderboard** tab, the Trips tab (Verified points / Pending verification / Verified %), and the dashboard Leaderboard.
 
+## Changing the checklist
+- Edit the items in `index.html`. Item texts must stay unique (ticks are matched by item text).
+- The script keeps the newest checklist it has seen (Script properties → `CHECKLIST`). When a GL phone with the new site sends its first update, every existing GL tab gets the new rows automatically, keeping all GL and Admin ticks. Phones still on an old cached page are mapped onto the new list, so tabs never lose rows.
+
 ## Management dashboard
 - Address: https://jhonwilliams-ultimate.github.io/FHK-GL-CHECKLIST/dashboard.html
 - Protected by a PIN. The PIN is stored only in the Apps Script project (Project Settings → Script properties → `DASH_PIN`), never in this repo. Change it there to change the PIN.
