@@ -6,6 +6,8 @@
  * After changing this file: run  setup  once, then
  * Deploy → Manage deployments → Edit → Version: New version → Deploy (keeps the same URL).
  *
+ * Dashboard: dashboard.html reads ?action=dash with the PIN in Script properties (DASH_PIN).
+ *
  * Tabs:
  *   Trips          one row per GL trip (overview, with a link to the GL's own tab)
  *   Activity log   every tick / untick, with time
@@ -51,8 +53,53 @@ function setup() {
   if (first && first.getLastRow() === 0) ss.deleteSheet(first);
 }
 
-function doGet() {
-  return ContentService.createTextOutput('FHK GL checklist endpoint is running.');
+/* ---------- Management dashboard feed (dashboard.html) ----------
+   Needs the PIN saved in Project Settings → Script properties as DASH_PIN.
+   ?action=dash&pin=…        all trips (summary)
+   ?action=trip&id=…&pin=…   one trip's full checklist                      */
+function doGet(e) {
+  const p = (e && e.parameter) || {};
+  if (!p.action) return ContentService.createTextOutput('FHK GL checklist endpoint is running.');
+  const pin = PropertiesService.getScriptProperties().getProperty('DASH_PIN');
+  if (!pin || String(p.pin || '') !== pin) { Utilities.sleep(800); return json_({ error: 'pin' }); }
+  const ss = book_();
+  if (p.action === 'dash') return json_(dash_(ss));
+  if (p.action === 'trip') return json_(tripDetail_(ss, String(p.id || '')));
+  return json_({ error: 'action' });
+}
+
+function dash_(ss) {
+  const sh = sheet_(ss, 'Trips');
+  const n = sh.getLastRow() - 1;
+  const rows = n > 0 ? sh.getRange(2, 1, n, 15).getDisplayValues() : [];
+  const reps = {};
+  const rs = sheet_(ss, 'Trip reports');
+  if (rs.getLastRow() > 1) rs.getRange(2, 1, rs.getLastRow() - 1, 12).getDisplayValues()
+    .forEach(r => { reps[r[11]] = { at: r[0], missed: r[9], cpTimes: r[10] }; });
+  return {
+    now: Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd'T'HH:mm"),
+    trips: rows.filter(r => r[0]).map(r => ({
+      id: r[0], gl: r[1], tour: r[2], days: r[3], date: r[4], first: r[5], last: r[6],
+      done: +r[7] || 0, total: +r[8] || 0, pct: parseInt(r[9], 10) || 0,
+      cp: +r[10] || 0, ph: +r[11] || 0, lastItem: r[12], report: r[13], tab: r[14],
+      missed: reps[r[0]] ? reps[r[0]].missed : ''
+    }))
+  };
+}
+
+function tripDetail_(ss, id) {
+  const sh = sheet_(ss, 'Trips');
+  const hit = id && sh.getRange('A:A').createTextFinder(id).matchEntireCell(true).findNext();
+  if (!hit) return { error: 'notfound' };
+  const tabName = sh.getRange(hit.getRow(), 15).getDisplayValue();
+  const tab = tabName && ss.getSheetByName(tabName);
+  if (!tab || tab.getLastRow() < FIRST_ITEM_ROW) return { id, items: [] };
+  const v = tab.getRange(FIRST_ITEM_ROW, 1, tab.getLastRow() - FIRST_ITEM_ROW + 1, 4).getValues();
+  return { id, items: v.filter(r => r[2]).map(r => ({ done: r[0] === true, section: r[1], item: r[2], at: String(r[3] || '') })) };
+}
+
+function json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
 
 function doPost(e) {

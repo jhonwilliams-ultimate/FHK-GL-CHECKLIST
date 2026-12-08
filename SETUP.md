@@ -7,6 +7,11 @@ Live site: https://jhonwilliams-ultimate.github.io/FHK-GL-CHECKLIST/
 - Apps Script project: **FHK GL Checklist Receiver** (standalone, linked by SHEET_ID)
 - Web app deployed and connected in `index.html` (ENDPOINT). Sections 2–3 below are already done.
 
+## Management dashboard
+- Address: https://jhonwilliams-ultimate.github.io/FHK-GL-CHECKLIST/dashboard.html
+- Protected by a PIN. The PIN is stored only in the Apps Script project (Project Settings → Script properties → `DASH_PIN`), never in this repo. Change it there to change the PIN.
+- GL names and the schedule are shared by both pages in `schedule.js`.
+
 ## 1. Turn on GitHub Pages (once)
 Repo → **Settings → Pages** → Source: **Deploy from a branch** → Branch: **main**, folder **/ (root)** → **Save**.
 The site is live in about 1 minute at the address above.

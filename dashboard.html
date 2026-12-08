@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FHK GL Dashboard</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="assets/fhk-icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, factual — a management desk view of live ziyarat tours
+   IDEA: the FHK portal's own "control room": who is on the road, how far each checklist has got
+   PICTURE: live trip cards with progress bars and 15-stop checkpoint strips, alerts first
+   COLOUR and TYPE: FHK green band, cream Fatimid ground, white cards with gold borders; Inter
+   LAYOUT: header band → sticky section chips → alerts → live trips → schedule → GL table; drawer for details */
+:root{color-scheme:light;--bg:#f7f3ea;--card:#fff;--ink:#1b1f1d;--mute:#5d625f;--line:#ead9b6;--soft:#f3ecdc;--side:#123526;--g:#1d5e3f;--ok:#2e9a5e;--gold:#a7782a;--amber:#fbf3e1;--amberl:#ecc98a;--pill:#e3f1e8;--warn:#b4432c;--grey:#b9b2a0}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:120px}
+body{margin:0;background:var(--bg) url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27120%27%20height%3D%27120%27%20viewBox%3D%270%200%20120%20120%27%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27%23a8803a%27%20stroke-opacity%3D%27.15%27%20stroke-width%3D%271%27%3E%3Cpath%20d%3D%27M60.00%2C1.20%20L72.60%2C29.58%20L101.58%2C18.42%20L90.42%2C47.40%20L118.80%2C60.00%20L90.42%2C72.60%20L101.58%2C101.58%20L72.60%2C90.42%20L60.00%2C118.80%20L47.40%2C90.42%20L18.42%2C101.58%20L29.58%2C72.60%20L1.20%2C60.00%20L29.58%2C47.40%20L18.42%2C18.42%20L47.40%2C29.58Z%20M81.06%2C68.73%20L68.73%2C81.06%20L51.27%2C81.06%20L38.94%2C68.73%20L38.94%2C51.27%20L51.27%2C38.94%20L68.73%2C38.94%20L81.06%2C51.27Z%20M60.00%2C42.00%20L64.13%2C50.02%20L72.73%2C47.27%20L69.98%2C55.87%20L78.00%2C60.00%20L69.98%2C64.13%20L72.73%2C72.73%20L64.13%2C69.98%20L60.00%2C78.00%20L55.87%2C69.98%20L47.27%2C72.73%20L50.02%2C64.13%20L42.00%2C60.00%20L50.02%2C55.87%20L47.27%2C47.27%20L55.87%2C50.02Z%20M0.00%2C-58.80%20L12.60%2C-30.42%20L41.58%2C-41.58%20L30.42%2C-12.60%20L58.80%2C-0.00%20L30.42%2C12.60%20L41.58%2C41.58%20L12.60%2C30.42%20L0.00%2C58.80%20L-12.60%2C30.42%20L-41.58%2C41.58%20L-30.42%2C12.60%20L-58.80%2C0.00%20L-30.42%2C-12.60%20L-41.58%2C-41.58%20L-12.60%2C-30.42Z%20M21.06%2C8.73%20L8.73%2C21.06%20L-8.73%2C21.06%20L-21.06%2C8.73%20L-21.06%2C-8.73%20L-8.73%2C-21.06%20L8.73%2C-21.06%20L21.06%2C-8.73Z%20M0.00%2C-18.00%20L4.13%2C-9.98%20L12.73%2C-12.73%20L9.98%2C-4.13%20L18.00%2C-0.00%20L9.98%2C4.13%20L12.73%2C12.73%20L4.13%2C9.98%20L0.00%2C18.00%20L-4.13%2C9.98%20L-12.73%2C12.73%20L-9.98%2C4.13%20L-18.00%2C0.00%20L-9.98%2C-4.13%20L-12.73%2C-12.73%20L-4.13%2C-9.98Z%20M120.00%2C-58.80%20L132.60%2C-30.42%20L161.58%2C-41.58%20L150.42%2C-12.60%20L178.80%2C-0.00%20L150.42%2C12.60%20L161.58%2C41.58%20L132.60%2C30.42%20L120.00%2C58.80%20L107.40%2C30.42%20L78.42%2C41.58%20L89.58%2C12.60%20L61.20%2C0.00%20L89.58%2C-12.60%20L78.42%2C-41.58%20L107.40%2C-30.42Z%20M141.06%2C8.73%20L128.73%2C21.06%20L111.27%2C21.06%20L98.94%2C8.73%20L98.94%2C-8.73%20L111.27%2C-21.06%20L128.73%2C-21.06%20L141.06%2C-8.73Z%20M120.00%2C-18.00%20L124.13%2C-9.98%20L132.73%2C-12.73%20L129.98%2C-4.13%20L138.00%2C-0.00%20L129.98%2C4.13%20L132.73%2C12.73%20L124.13%2C9.98%20L120.00%2C18.00%20L115.87%2C9.98%20L107.27%2C12.73%20L110.02%2C4.13%20L102.00%2C0.00%20L110.02%2C-4.13%20L107.27%2C-12.73%20L115.87%2C-9.98Z%20M0.00%2C61.20%20L12.60%2C89.58%20L41.58%2C78.42%20L30.42%2C107.40%20L58.80%2C120.00%20L30.42%2C132.60%20L41.58%2C161.58%20L12.60%2C150.42%20L0.00%2C178.80%20L-12.60%2C150.42%20L-41.58%2C161.58%20L-30.42%2C132.60%20L-58.80%2C120.00%20L-30.42%2C107.40%20L-41.58%2C78.42%20L-12.60%2C89.58Z%20M21.06%2C128.73%20L8.73%2C141.06%20L-8.73%2C141.06%20L-21.06%2C128.73%20L-21.06%2C111.27%20L-8.73%2C98.94%20L8.73%2C98.94%20L21.06%2C111.27Z%20M0.00%2C102.00%20L4.13%2C110.02%20L12.73%2C107.27%20L9.98%2C115.87%20L18.00%2C120.00%20L9.98%2C124.13%20L12.73%2C132.73%20L4.13%2C129.98%20L0.00%2C138.00%20L-4.13%2C129.98%20L-12.73%2C132.73%20L-9.98%2C124.13%20L-18.00%2C120.00%20L-9.98%2C115.87%20L-12.73%2C107.27%20L-4.13%2C110.02Z%20M120.00%2C61.20%20L132.60%2C89.58%20L161.58%2C78.42%20L150.42%2C107.40%20L178.80%2C120.00%20L150.42%2C132.60%20L161.58%2C161.58%20L132.60%2C150.42%20L120.00%2C178.80%20L107.40%2C150.42%20L78.42%2C161.58%20L89.58%2C132.60%20L61.20%2C120.00%20L89.58%2C107.40%20L78.42%2C78.42%20L107.40%2C89.58Z%20M141.06%2C128.73%20L128.73%2C141.06%20L111.27%2C141.06%20L98.94%2C128.73%20L98.94%2C111.27%20L111.27%2C98.94%20L128.73%2C98.94%20L141.06%2C111.27Z%20M120.00%2C102.00%20L124.13%2C110.02%20L132.73%2C107.27%20L129.98%2C115.87%20L138.00%2C120.00%20L129.98%2C124.13%20L132.73%2C132.73%20L124.13%2C129.98%20L120.00%2C138.00%20L115.87%2C129.98%20L107.27%2C132.73%20L110.02%2C124.13%20L102.00%2C120.00%20L110.02%2C115.87%20L107.27%2C107.27%20L115.87%2C110.02Z%20M71.09%2C4.59%20L64.59%2C11.09%20L55.41%2C11.09%20L48.91%2C4.59%20L48.91%2C-4.59%20L55.41%2C-11.09%20L64.59%2C-11.09%20L71.09%2C-4.59Z%20M11.09%2C64.59%20L4.59%2C71.09%20L-4.59%2C71.09%20L-11.09%2C64.59%20L-11.09%2C55.41%20L-4.59%2C48.91%20L4.59%2C48.91%20L11.09%2C55.41Z%20M131.09%2C64.59%20L124.59%2C71.09%20L115.41%2C71.09%20L108.91%2C64.59%20L108.91%2C55.41%20L115.41%2C48.91%20L124.59%2C48.91%20L131.09%2C55.41Z%20M71.09%2C124.59%20L64.59%2C131.09%20L55.41%2C131.09%20L48.91%2C124.59%20L48.91%2C115.41%20L55.41%2C108.91%20L64.59%2C108.91%20L71.09%2C115.41Z%27/%3E%3C/g%3E%3C/svg%3E") 0 0/120px 120px;color:var(--ink);font:15.5px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance;letter-spacing:-.01em}
+button,input,select{font:inherit}
+:focus-visible{outline:3px solid var(--amberl);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(3vw,16px)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.band{background:var(--side);color:#e8efe9}
+.band .wrap{display:flex;align-items:center;gap:14px;min-height:72px;flex-wrap:wrap;padding-block:10px}
+.band img{width:46px;height:46px;flex:none}
+.band strong{display:block;color:#fff;font-size:18px;font-weight:600}
+.band small{color:#d3ad5e;font-size:12px;letter-spacing:.12em}
+.band .act{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.upd{font-size:13px;color:#b7cbbf;white-space:nowrap}
+.hb{height:38px;padding:0 13px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.07);color:#fff;cursor:pointer;font-size:14px;font-weight:500;white-space:nowrap;text-decoration:none;display:inline-grid;place-items:center}
+.hb:hover{background:rgba(255,255,255,.14)}
+.chips{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.96);border-bottom:2px solid #e3c995}
+.chips .wrap{display:flex;gap:6px;overflow-x:auto;padding-block:9px;scrollbar-width:none}
+.chips a{flex:none;text-decoration:none;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:7px 14px;font-size:14px;font-weight:500;white-space:nowrap}
+.chips a b{color:var(--g);margin-left:5px}
+</style>
+<header class="band">
+  <div class="wrap">
+    <img src="assets/fhk-logo.svg" alt="Faiz e Husaini logo">
+    <div><strong>GL Management Dashboard</strong><small>FAIZ E HUSAINI · KUWAIT</small></div>
+    <div class="act" id="acts" hidden>
+      <span class="upd" id="upd">Loading…</span>
+      <button class="hb" id="refresh">Refresh</button>
+      <a class="hb" href="./">GL checklist</a>
+      <button class="hb" id="lock">Lock</button>
+    </div>
+  </div>
+</header>
+
+<style>
+.gate{display:grid;place-items:center;padding:60px 16px}
+.gate form{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:28px;width:min(100%,380px);box-shadow:0 2px 0 rgba(216,185,122,.35) inset}
+.gate h1{font-size:24px;margin-bottom:6px}
+.gate p{color:var(--mute);margin:0 0 16px;font-size:14.5px}
+.gate input[type=password]{width:100%;height:48px;border:1.5px solid var(--line);border-radius:10px;padding:0 14px;font-size:18px;letter-spacing:.2em}
+.gate label{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mute);margin:12px 0 16px}
+.gate .err{color:var(--warn);font-size:14px;min-height:20px;margin:8px 0 0}
+.btn{display:inline-grid;place-items:center;min-height:44px;padding:0 18px;border-radius:8px;border:1.5px solid var(--g);background:var(--g);color:#fff;font-weight:600;cursor:pointer;white-space:nowrap;text-decoration:none;font-size:14.5px}
+.btn.o{background:var(--card);color:var(--g)}
+.btn.w{width:100%}
+</style>
+<section class="gate" id="gate">
+  <form id="gform">
+    <h1>Management access</h1>
+    <p>Enter the dashboard PIN to see live GL trip progress.</p>
+    <input type="password" id="pin" inputmode="numeric" autocomplete="current-password" placeholder="PIN" aria-label="Dashboard PIN" required>
+    <label><input type="checkbox" id="remember" checked> Remember on this device</label>
+    <button class="btn w" type="submit" id="go">Open dashboard</button>
+    <div class="err" id="gerr" role="alert"></div>
+  </form>
+</section>
+
+<div id="app" hidden>
+<nav class="chips" aria-label="Sections"><div class="wrap" id="chips">
+  <a href="#overview">Overview</a><a href="#alerts">Needs attention <b id="cA">0</b></a><a href="#live">On tour now <b id="cL">0</b></a><a href="#sched">Schedule check</a><a href="#gls">GL performance</a>
+</div></nav>
+
+<style>
+main{padding:26px 0 40px}
+.sec{margin-top:30px}
+.sec>header{display:flex;justify-content:space-between;align-items:flex-end;gap:6px 12px;flex-wrap:wrap;margin-bottom:12px}
+.eye{color:var(--gold);font-size:12.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;margin-bottom:5px}
+.sec h2{font-size:clamp(20px,2.4vw,23px)}
+.sub{color:var(--mute);font-size:14px;margin:3px 0 0}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:14px;box-shadow:0 1px 3px rgba(130,95,30,.07),inset 0 2px 0 rgba(216,185,122,.35)}
+.hi h1{font-size:clamp(26px,3.6vw,32px)}
+.hi p{margin:6px 0 0;color:var(--mute)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:20px}
+.kpi{padding:16px 18px}
+.kpi small{display:block;color:var(--mute);font-size:13.5px}
+.kpi b{display:block;font-size:clamp(26px,3vw,32px);line-height:1.15;margin-top:4px;white-space:nowrap}
+.kpi span{font-size:13px;color:var(--mute)}
+.kpi.hl{background:var(--amber);border-color:var(--amberl)}
+@media(max-width:860px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<main class="wrap">
+  <section class="hi" id="overview">
+    <h1 id="hello">Afzalus Salaam</h1>
+    <p id="today"></p>
+    <div class="kpis">
+      <div class="card kpi hl"><small>On tour now</small><b id="kLive">0</b><span id="kLiveS">GLs on the road today</span></div>
+      <div class="card kpi"><small>Tours this month</small><b id="kMonth">0</b><span id="kMonthS"></span></div>
+      <div class="card kpi"><small>Average checklist</small><b id="kAvg">—</b><span>completed tours</span></div>
+      <div class="card kpi"><small>Reports submitted</small><b id="kRep">—</b><span>of completed tours</span></div>
+    </div>
+  </section>
+
+<style>
+.alerts{display:grid;gap:8px}
+.al{display:flex;gap:12px;align-items:center;padding:12px 16px;border-left:4px solid var(--warn);flex-wrap:wrap}
+.al.m{border-left-color:#d99a20}
+.al .t{flex:1 1 260px}
+.al b{display:block}
+.al small{color:var(--mute);font-size:13.5px}
+.empty{padding:18px;color:var(--mute);text-align:center}
+.tag{display:inline-block;font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:99px;white-space:nowrap;background:var(--soft);color:var(--mute)}
+.tag.ok{background:var(--pill);color:var(--g)}.tag.on{background:#9c4a12;color:#fff}.tag.bad{background:#fbe4df;color:var(--warn)}.tag.up{background:var(--amber);color:#8a4b12}
+</style>
+  <section class="sec" id="alerts">
+    <header><div><div class="eye">Act on these first</div><h2>Needs attention</h2></div></header>
+    <div class="alerts" id="alertList"></div>
+  </section>
+
+<style>
+.live{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px}
+.lc{padding:18px;display:grid;gap:12px;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.lc:hover{border-color:var(--amberl)}
+.lc .h{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.lc h3{font-size:17px}
+.lc .tour{color:var(--mute);font-size:13.5px;margin-top:2px}
+.bar{height:9px;border-radius:9px;background:var(--soft);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok);border-radius:9px}
+.row{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;color:var(--mute);flex-wrap:wrap}
+.row b{color:var(--ink)}
+.dots{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:3px}
+.dots i{height:8px;border-radius:3px;background:var(--soft)}
+.dots i.on{background:var(--g)}
+.dots.p{grid-template-columns:repeat(9,minmax(0,1fr))}
+.dots.p i.on{background:var(--gold)}
+.lbl{font-size:12px;color:var(--mute);margin-bottom:4px;display:flex;justify-content:space-between}
+.last{font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-top:10px}
+.last b{color:var(--ink);font-weight:500}
+</style>
+  <section class="sec" id="live">
+    <header><div><div class="eye">Live</div><h2>On tour now</h2><p class="sub">Tours whose travel dates include today. Tap a card for the full checklist.</p></div></header>
+    <div class="live" id="liveList"></div>
+  </section>
+
+<style>
+.tbl{width:100%;border-collapse:collapse;font-size:14.5px}
+.tbl th{background:var(--side);color:#e8d6a8;font-weight:600;font-size:12px;letter-spacing:.08em;text-transform:uppercase;text-align:left;padding:11px 14px;white-space:nowrap}
+.tbl td{padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tr.click{cursor:pointer}.tbl tr.click:hover td{background:var(--amber)}
+.tbl .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tbl .nw{white-space:nowrap}
+.mini{display:flex;align-items:center;gap:8px;min-width:120px}.mini .bar{flex:1;height:7px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;padding:14px 16px;border-bottom:1.5px solid var(--line)}
+.tools input,.tools select{height:42px;border:1.5px solid var(--line);border-radius:9px;padding:0 12px;font-size:15px;background:#fff}
+.tools input{flex:1 1 220px}
+.card.t{overflow:hidden}
+@media(max-width:760px){.tbl thead{display:none}.tbl tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;padding:12px 16px;border-bottom:1px solid var(--line)}.tbl td{border:0;padding:0}.tbl td[data-l]:not(.k)::before{content:attr(data-l) ": ";color:var(--mute);font-size:12.5px}.tbl .k{font-weight:600;grid-column:1}.tbl .r{grid-column:2;grid-row:1;text-align:right}.tbl .num{text-align:left}}
+</style>
+  <section class="sec" id="sched">
+    <header><div><div class="eye">Schedule vs checklist</div><h2>Schedule check</h2><p class="sub">Every scheduled tour from the last 2 weeks onward, matched with the GL's checklist.</p></div></header>
+    <div class="card t"><table class="tbl"><thead><tr><th>Travel date</th><th>GL</th><th>Tour</th><th>Bus</th><th>Checklist</th><th>Status</th></tr></thead><tbody id="schedBody"></tbody></table></div>
+  </section>
+
+  <section class="sec" id="gls">
+    <header><div><div class="eye">All Group Leaders</div><h2>GL performance</h2><p class="sub">Tap a GL to see every trip they have led and each checklist.</p></div></header>
+    <div class="card t">
+      <div class="tools"><input type="search" id="q" placeholder="Search GL name" aria-label="Search GL"><select id="sort" aria-label="Sort"><option value="trips">Most trips</option><option value="avg">Best checklist %</option><option value="name">Name A–Z</option><option value="last">Latest trip</option></select></div>
+      <table class="tbl"><thead><tr><th>GL name</th><th class="num">Trips tracked</th><th class="num">Scheduled</th><th>Avg checklist</th><th class="num">Avg checkpoints</th><th class="num">Reports</th><th>Last trip</th></tr></thead><tbody id="glBody"></tbody></table>
+    </div>
+  </section>
+</main>
+</div>
+
+<style>
+.dr{position:fixed;inset:0;z-index:50;display:none}
+.dr.open{display:block}
+.dr .bg{position:absolute;inset:0;background:rgba(10,20,15,.45)}
+.dr .pn{position:absolute;inset:0 0 0 auto;width:min(100%,620px);background:var(--bg);overflow-y:auto;box-shadow:-10px 0 40px rgba(0,0,0,.2);display:flex;flex-direction:column}
+.dr .top{position:sticky;top:0;background:var(--side);color:#fff;padding:16px 18px;display:flex;gap:12px;align-items:flex-start;z-index:2}
+.dr .top h3{font-size:19px}
+.dr .top small{color:#d3ad5e;display:block;margin-top:3px;font-size:13px}
+.dr .x{margin-left:auto;flex:none;width:40px;height:40px;border-radius:8px;border:1px solid rgba(255,255,255,.3);background:none;color:#fff;font-size:22px;cursor:pointer;line-height:1}
+.dr .body{padding:16px 18px 30px;display:grid;gap:14px}
+.st{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.st div{padding:12px}
+.st small{display:block;color:var(--mute);font-size:12.5px}.st b{font-size:18px;white-space:nowrap}
+.grp{padding:6px 0;overflow:hidden}
+.grp h4{margin:0;padding:10px 14px 6px;font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);display:flex;justify-content:space-between}
+.it{display:flex;gap:10px;align-items:flex-start;padding:8px 14px;font-size:14.5px;border-top:1px solid #fff}
+.it.d{background:#e3f4e8;color:#14532d}.it.n{background:#f2f1ee;color:#8d8d8a}
+.it .c{flex:none;width:20px;height:20px;border-radius:5px;display:grid;place-items:center;font-size:13px;font-weight:700;margin-top:1px}
+.it.d .c{background:var(--ok);color:#fff}.it.n .c{border:2px solid #c9c6bd}
+.it .at{margin-left:auto;flex:none;font-size:12.5px;white-space:nowrap}
+.tg{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mute)}
+.trow{padding:12px 14px;display:grid;gap:8px;cursor:pointer;text-align:left;font:inherit;color:inherit;width:100%}
+.trow:hover{border-color:var(--amberl)}
+@media(max-width:520px){.st{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,90px);background:var(--side);color:#fff;padding:11px 18px;border-radius:10px;font-size:14px;transition:transform .25s;z-index:60}
+.toast.show{transform:translate(-50%,0)}
+footer{text-align:center;color:var(--mute);font-size:13px;padding:10px 16px 30px}
+</style>
+<div class="dr" id="dr" aria-hidden="true"><div class="bg" id="drbg"></div><div class="pn" role="dialog" aria-modal="true" aria-labelledby="drT"><div class="top"><div><h3 id="drT"></h3><small id="drS"></small></div><button class="x" id="drX" aria-label="Close">×</button></div><div class="body" id="drB"></div></div></div>
+<div class="toast" id="toast" role="status"></div>
+<footer>Faiz e Husaini, Kuwait · Live from the FHK GL Trip Records sheet · refreshes every minute</footer>
+
+<script src="schedule.js"></script>
+<script>
+{
+const API="https://script.google.com/macros/s/AKfycbxrf0DvNQEJsymys1JFg26nIgocuTN0DrtFMAO0XAcfAerRBRAIWv8kigxf5aGXgaeeow/exec";
+const GLS=window.FHK_GLS||[],SCH=window.FHK_SCH||[];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const KP="fhk-dash-pin";let PIN="";try{PIN=localStorage.getItem(KP)||""}catch(e){}
+let DATA=null,timer=null,openTrip=null;
+const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const pd=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(v||"");return m?new Date(+m[1],+m[2]-1,+m[3]):null};
+const fd=d=>d?`${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`:"—";
+const today=()=>{const t=new Date();t.setHours(0,0,0,0);return t};
+const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const days=(a,b)=>Math.round((b-a)/864e5);
+const parseStamp=s=>{const m=/^(\d{2})-(\w{3})-(\d{4}) (\d{2}):(\d{2})/.exec(s||"");if(!m)return null;return new Date(+m[3],MON.indexOf(m[2]),+m[1],+m[4],+m[5])};
+const ago=s=>{const d=parseStamp(s);if(!d)return s||"—";const m=Math.round((Date.now()-d)/6e4);return m<1?"just now":m<60?m+" min ago":m<1440?Math.round(m/60)+" h ago":Math.round(m/1440)+" days ago"};
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("show"),2400)}
+const bar=p=>`<div class="bar"><i style="width:${Math.max(0,Math.min(100,p))}%"></i></div>`;
+
+async function api(q){const r=await fetch(API+"?"+new URLSearchParams(Object.assign({pin:PIN},q)));if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}
+
+/* ---------- PIN gate ---------- */
+$("gform").addEventListener("submit",async e=>{e.preventDefault();PIN=$("pin").value.trim();$("gerr").textContent="";$("go").disabled=true;$("go").textContent="Checking…";
+ try{const d=await api({action:"dash"});if(d.error){$("gerr").textContent=d.error==="pin"?"Wrong PIN. Please try again.":"Could not load data.";return}
+  try{if($("remember").checked)localStorage.setItem(KP,PIN);else localStorage.removeItem(KP)}catch(e){}
+  show(d)}catch(err){$("gerr").textContent="Could not reach the office sheet. Check the internet and try again."}
+ finally{$("go").disabled=false;$("go").textContent="Open dashboard"}});
+$("lock").addEventListener("click",()=>{try{localStorage.removeItem(KP)}catch(e){}PIN="";clearInterval(timer);$("app").hidden=true;$("acts").hidden=true;$("gate").hidden=false;$("pin").value="";closeDr()});
+$("refresh").addEventListener("click",()=>load(true));
+
+function show(d){$("gate").hidden=true;$("app").hidden=false;$("acts").hidden=false;draw(d);clearInterval(timer);timer=setInterval(load,60000)}
+async function load(manual){try{$("upd").textContent="Updating…";const d=await api({action:"dash"});if(d.error){if(d.error==="pin")$("lock").click();return}draw(d);if(manual)toast("Dashboard updated")}catch(e){$("upd").textContent="Offline — will retry";}}
+
+/* ---------- model ---------- */
+function model(d){
+ const t=today();
+ const trips=d.trips.map(x=>{const s=pd(x.date);const n=+x.days||3;const e=s?addD(s,n-1):null;
+  const state=!s?"nodate":e<t?"done":s<=t?"on":"up";return Object.assign({},x,{start:s,end:e,state})});
+ const sched=SCH.map(r=>{const s=pd(r[0]),e=addD(s,r[3]-1);const names=String(r[5]).split(/\s+or\s+/i).map(v=>v.trim().toLowerCase());
+  const trip=trips.find(x=>x.start&&+x.start===+s&&names.includes(String(x.gl).trim().toLowerCase()));
+  return{s,e,day:r[1],hijri:r[2],nd:r[3],bus:r[4],gl:r[5],trip,state:e<t?"done":s<=t?"on":"up"}});
+ return{t,trips,sched};
+}
+
+/* ---------- draw ---------- */
+function draw(d){DATA=d;const M=model(d),t=M.t;
+ const now=parseStamp(d.now.replace(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/,(m,y,mo,da,h,mi)=>`${da}-${MON[+mo-1]}-${y} ${h}:${mi}`));
+ $("upd").textContent="Updated "+new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+ let hij="";try{hij=new Intl.DateTimeFormat("en-u-ca-islamic-umalqura",{day:"numeric",month:"long",year:"numeric"}).format(new Date()).replace(/\s?AH$/," H")+" · "}catch(e){}
+ $("today").textContent=hij+new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+
+ const live=M.trips.filter(x=>x.state==="on");
+ const fin=M.trips.filter(x=>x.state==="done");
+ $("kLive").textContent=live.length;$("cL").textContent=live.length;
+ const mo=M.sched.filter(r=>r.s.getMonth()===t.getMonth()&&r.s.getFullYear()===t.getFullYear());
+ $("kMonth").textContent=mo.length;$("kMonthS").textContent=mo.filter(r=>r.trip).length+" using the checklist";
+ $("kAvg").textContent=fin.length?Math.round(fin.reduce((a,x)=>a+x.pct,0)/fin.length)+"%":"—";
+ $("kRep").textContent=fin.length?fin.filter(x=>x.report).length+" / "+fin.length:"—";
+
+ /* alerts */
+ const al=[];
+ M.sched.filter(r=>r.state!=="up"&&days(r.e,t)<=3&&!r.trip).forEach(r=>al.push({lvl:"",t:`${r.gl}`,s:`${r.state==="on"?"On tour now":"Tour ended "+fd(r.e)} · travel ${fd(r.s)} · Bus ${r.bus} — checklist not started on the site`,tag:'<span class="tag bad">No checklist</span>'}));
+ live.forEach(x=>{const d=parseStamp(x.last);if(d&&Date.now()-d>6*36e5)al.push({lvl:"m",t:x.gl,s:`On tour · last update ${ago(x.last)} · ${x.cp}/15 checkpoints reported`,tag:'<span class="tag up">Quiet 6h+</span>',id:x.id})});
+ fin.filter(x=>!x.report&&days(x.end,t)<=7).forEach(x=>al.push({lvl:"m",t:x.gl,s:`Tour ended ${fd(x.end)} · checklist ${x.pct}% — trip report not submitted`,tag:'<span class="tag up">No report</span>',id:x.id}));
+ fin.filter(x=>x.pct<80&&days(x.end,t)<=7).forEach(x=>al.push({lvl:"",t:x.gl,s:`Tour ended ${fd(x.end)} · only ${x.pct}% of the checklist done (${x.cp}/15 checkpoints)`,tag:'<span class="tag bad">Low checklist</span>',id:x.id}));
+ $("cA").textContent=al.length;
+ $("alertList").innerHTML=al.length?al.map(a=>`<div class="card al ${a.lvl}" ${a.id?`data-trip="${esc(a.id)}" style="cursor:pointer"`:""}><div class="t"><b>${esc(a.t)}</b><small>${esc(a.s)}</small></div>${a.tag}</div>`).join(""):'<div class="card empty">All good — nothing needs attention right now.</div>';
+
+ /* live */
+ $("liveList").innerHTML=live.length?live.sort((a,b)=>a.start-b.start).map(x=>{const dn=days(x.start,t)+1;return `<button class="card lc" data-trip="${esc(x.id)}">
+  <div class="h"><div><h3>${esc(x.gl)}</h3><div class="tour">${esc(x.tour)} · ${fd(x.start)}</div></div><span class="tag on">Day ${dn} of ${esc(x.days||"?")}</span></div>
+  <div><div class="lbl"><span>Checklist</span><b>${x.pct}% · ${x.done}/${x.total}</b></div>${bar(x.pct)}</div>
+  <div><div class="lbl"><span>Office checkpoints</span><b>${x.cp} / 15</b></div><div class="dots">${Array.from({length:15},(_,i)=>`<i class="${i<x.cp?"on":""}"></i>`).join("")}</div></div>
+  <div><div class="lbl"><span>Photo updates</span><b>${x.ph} / 9</b></div><div class="dots p">${Array.from({length:9},(_,i)=>`<i class="${i<x.ph?"on":""}"></i>`).join("")}</div></div>
+  <div class="last">Last: <b>${esc(x.lastItem||"—")}</b> · ${esc(ago(x.last))}</div></button>`}).join(""):'<div class="card empty">No GL is on tour today.</div>';
+
+ /* schedule */
+ const from=addD(t,-14);
+ $("schedBody").innerHTML=M.sched.filter(r=>r.e>=from).map(r=>{const x=r.trip;const dd=days(t,r.s);
+  const tag=r.state==="up"?`<span class="tag up">In ${dd} day${dd===1?"":"s"}</span>`:r.state==="on"?'<span class="tag on">On tour</span>':'<span class="tag">Completed</span>';
+  const ck=x?`<div class="mini">${bar(x.pct)}<b>${x.pct}%</b></div>`:(r.state==="up"?'<span class="tag">Not yet</span>':'<span class="tag bad">Not started</span>');
+  return `<tr class="${x?"click":""}" ${x?`data-trip="${esc(x.id)}"`:""}><td class="k nw" data-l="Date">${fd(r.s)} <span style="color:var(--mute);font-size:13px">${esc(r.day)}</span></td><td data-l="GL">${esc(r.gl)}</td><td class="nw" data-l="Tour">${r.nd} days · ${esc(r.hijri)}</td><td data-l="Bus">${esc(r.bus)}</td><td data-l="Checklist">${ck}</td><td class="r">${tag}</td></tr>`}).join("")||'<tr><td colspan="6" class="empty">No scheduled tours in this period.</td></tr>';
+
+ drawGL();
+ if(openTrip)openTripDr(openTrip,true);
+}
+
+function glStats(){const M=model(DATA);const names=new Set([...GLS,...M.trips.map(x=>x.gl).filter(Boolean)]);
+ return[...names].map(n=>{const tr=M.trips.filter(x=>x.gl===n);const fin=tr.filter(x=>x.state==="done");const base=fin.length?fin:tr;
+  const sc=M.sched.filter(r=>String(r.gl).toLowerCase().split(/\s+or\s+/).includes(n.toLowerCase())).length;
+  const last=tr.filter(x=>x.start).sort((a,b)=>b.start-a.start)[0];
+  return{n,trips:tr.length,sc,avg:base.length?Math.round(base.reduce((a,x)=>a+x.pct,0)/base.length):null,cp:base.length?Math.round(base.reduce((a,x)=>a+x.cp,0)/base.length):null,rep:fin.filter(x=>x.report).length,fin:fin.length,last:last?last.start:null,live:tr.some(x=>x.state==="on")}})}
+function drawGL(){if(!DATA)return;const q=$("q").value.trim().toLowerCase(),so=$("sort").value;
+ let L=glStats().filter(g=>!q||g.n.toLowerCase().includes(q));
+ L.sort(so==="name"?(a,b)=>a.n.localeCompare(b.n):so==="avg"?(a,b)=>(b.avg??-1)-(a.avg??-1):so==="last"?(a,b)=>(b.last||0)-(a.last||0):(a,b)=>b.trips-a.trips||a.n.localeCompare(b.n));
+ $("glBody").innerHTML=L.map(g=>`<tr class="click" data-gl="${esc(g.n)}"><td class="k" data-l="GL">${esc(g.n)} ${g.live?'<span class="tag on" style="margin-left:6px">On tour</span>':""}</td><td class="num" data-l="Trips tracked">${g.trips}</td><td class="num" data-l="Scheduled">${g.sc}</td><td data-l="Avg checklist">${g.avg==null?"—":`<div class="mini">${bar(g.avg)}<b>${g.avg}%</b></div>`}</td><td class="num" data-l="Avg checkpoints">${g.cp==null?"—":g.cp+" / 15"}</td><td class="num" data-l="Reports">${g.fin?g.rep+" / "+g.fin:"—"}</td><td class="nw" data-l="Last trip">${g.last?fd(g.last):"—"}</td></tr>`).join("")||'<tr><td colspan="7" class="empty">No GL matches.</td></tr>'}
+$("q").addEventListener("input",drawGL);$("sort").addEventListener("change",drawGL);
+
+/* ---------- drawer ---------- */
+const dr=$("dr");
+function openDr(title,sub,html){$("drT").textContent=title;$("drS").textContent=sub;$("drB").innerHTML=html;dr.classList.add("open");dr.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";$("drX").focus()}
+function closeDr(){dr.classList.remove("open");dr.setAttribute("aria-hidden","true");document.body.style.overflow="";openTrip=null}
+$("drX").addEventListener("click",closeDr);$("drbg").addEventListener("click",closeDr);addEventListener("keydown",e=>{if(e.key==="Escape"&&dr.classList.contains("open"))closeDr()});
+
+function openGL(n){const M=model(DATA);const g=glStats().find(x=>x.n===n);const tr=M.trips.filter(x=>x.gl===n).sort((a,b)=>(b.start||0)-(a.start||0));
+ const up=M.sched.filter(r=>r.state==="up"&&String(r.gl).toLowerCase().split(/\s+or\s+/).includes(n.toLowerCase()));
+ openTrip=null;
+ openDr(n,`${g.trips} trip${g.trips===1?"":"s"} tracked · ${g.sc} on the schedule`,`
+  <div class="st"><div class="card"><small>Avg checklist</small><b>${g.avg==null?"—":g.avg+"%"}</b></div><div class="card"><small>Avg checkpoints</small><b>${g.cp==null?"—":g.cp+" / 15"}</b></div><div class="card"><small>Reports</small><b>${g.fin?g.rep+" / "+g.fin:"—"}</b></div></div>
+  ${up.length?`<div><div class="eye">Upcoming on schedule</div>${up.map(r=>`<div class="card" style="padding:10px 14px;margin-bottom:6px">${fd(r.s)} · ${r.nd} days · Bus ${esc(r.bus)}</div>`).join("")}</div>`:""}
+  <div><div class="eye">Trips</div>${tr.length?tr.map(x=>`<button class="card trow" data-trip="${esc(x.id)}" style="margin-bottom:8px"><div class="row"><b>${esc(x.tour||"Tour")}</b>${x.state==="on"?'<span class="tag on">On tour</span>':x.state==="up"?'<span class="tag up">Upcoming</span>':'<span class="tag">Completed</span>'}</div><div class="row"><span>${fd(x.start)} · ${esc(x.days||"?")} days</span><span>${x.cp}/15 checkpoints · ${x.ph}/9 photos · ${x.report?"report ✓":"no report"}</span></div>${bar(x.pct)}<div class="row"><span>Checklist</span><b>${x.pct}%</b></div></button>`).join(""):'<div class="card empty">No trips from this GL on the checklist yet.</div>'}</div>`)}
+
+async function openTripDr(id,silent){const M=model(DATA);const x=M.trips.find(t=>t.id===id);if(!x)return;openTrip=id;
+ const head=`<div class="st"><div class="card"><small>Checklist</small><b>${x.pct}%</b></div><div class="card"><small>Checkpoints</small><b>${x.cp} / 15</b></div><div class="card"><small>Photos</small><b>${x.ph} / 9</b></div><div class="card"><small>Travel</small><b>${fd(x.start)}</b></div><div class="card"><small>Last update</small><b style="font-size:15px">${esc(ago(x.last))}</b></div><div class="card"><small>Trip report</small><b style="font-size:15px">${x.report?"Submitted":"Not yet"}</b></div></div>${bar(x.pct)}
+  <label class="tg"><input type="checkbox" id="onlyNot"> Show only items not done</label><div id="items"><div class="card empty">Loading checklist…</div></div>`;
+ if(!silent||!dr.classList.contains("open"))openDr(x.gl,`${x.tour} · ${fd(x.start)} · ${x.days||"?"} days`,head);
+ else{$("drT").textContent=x.gl;$("drS").textContent=`${x.tour} · ${fd(x.start)} · ${x.days||"?"} days`;const keep=$("onlyNot")&&$("onlyNot").checked;$("drB").innerHTML=head;if(keep)$("onlyNot").checked=true}
+ $("onlyNot").addEventListener("change",()=>drawItems(openTripDr.items));
+ try{const d=await api({action:"trip",id});if(openTrip!==id)return;openTripDr.items=d.items||[];drawItems(openTripDr.items)}catch(e){$("items").innerHTML='<div class="card empty">Could not load the checklist. Try Refresh.</div>'}}
+function drawItems(items){const only=$("onlyNot")&&$("onlyNot").checked;if(!items.length){$("items").innerHTML='<div class="card empty">No checklist data yet.</div>';return}
+ const groups=[];items.forEach(i=>{let g=groups.find(x=>x.s===i.section);if(!g)groups.push(g={s:i.section,l:[]});g.l.push(i)});
+ $("items").innerHTML=groups.map(g=>{const d=g.l.filter(i=>i.done).length;const L=only?g.l.filter(i=>!i.done):g.l;if(!L.length)return"";
+  return `<div class="card grp"><h4><span>${esc(g.s)}</span><span>${d} / ${g.l.length}</span></h4>${L.map(i=>`<div class="it ${i.done?"d":"n"}"><span class="c">${i.done?"✓":""}</span><span>${esc(i.item)}</span><span class="at">${i.done?esc(i.at):""}</span></div>`).join("")}</div>`}).join("")||'<div class="card empty">Everything is done ✓</div>'}
+
+document.addEventListener("click",e=>{const t=e.target.closest("[data-trip]");if(t){openTripDr(t.dataset.trip);return}const g=e.target.closest("[data-gl]");if(g)openGL(g.dataset.gl)});
+
+/* auto-open if PIN remembered */
+if(PIN){$("pin").value=PIN;$("gform").requestSubmit()}
+}
+</script>
+</body>
+</html>
