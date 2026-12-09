@@ -18,7 +18,8 @@
  * Tabs:
  *   Schedule       tour dates with the allocated GL, bus and tour name
  *   GL list        Group Leaders (Active / Removed) and their previous names
- *   Leaderboard    every trip ranked by verified points (live formulas); no rank until Admin verifies a point
+ *   Leaderboard    every trip ranked by verified points (live formulas); no rank until Admin verifies a point;
+ *                  columns K–N: GL standings, verified points added up over all trips
  *   Trips          one row per GL trip (overview, with a link to the GL's own tab)
  *   Activity log   every tick / untick, with time
  *   Trip reports   the final report each GL submits at the end of the trip
@@ -73,6 +74,7 @@ function setup() {
   lb.getRange('A2').setFormula('=ARRAYFORMULA(IF(B2:B="","",IF(E2:E>0,COUNTIF(E2:E,">"&E2:E)+1,"—")))');
   lb.getRange('B2').setFormula('=IFERROR(SORT(FILTER({Trips!B2:B,Trips!C2:C,Trips!E2:E,Trips!P2:P,Trips!Q2:Q,Trips!R2:R,Trips!A2:A},Trips!A2:A<>""),4,FALSE,3,FALSE),"")');
   lb.getRange('G2:G').setNumberFormat('0%');
+  glStandings_(lb);
   lb.getRange('D2:D').setNumberFormat('dd mmm yyyy');
   [70, 220, 260, 120, 120, 150, 170, 150].forEach((w, i) => lb.setColumnWidth(i + 1, w));
   // Older Trips rows: add the verified-points formulas
@@ -374,6 +376,13 @@ function upsertTrip_(sh, row, prev, d, tripId, now, tab) {
     sh.getRange(row.n, 15).setFormula('=HYPERLINK("#gid=' + tab.getSheetId() + '","' + tab.getName().replace(/"/g, "'") + '")');
     if (!row.existing || !sh.getRange(row.n, 16).getFormula()) verifyFormulas_(sh, row.n);
   }
+}
+
+/** Leaderboard columns K–N: GL standings — verified points added up over every trip a GL leads. */
+function glStandings_(lb) {
+  lb.getRange('K1').setFormula('=QUERY(Trips!B2:Q,"select B, count(B), sum(P), sum(Q) where B is not null group by B order by sum(P) desc label B \'GL standings\', count(B) \'Trips\', sum(P) \'Verified points (all trips)\', sum(Q) \'Pending\'",0)');
+  lb.getRange('K1:N1').setFontWeight('bold').setBackground('#123526').setFontColor('#e8d6a8');
+  [220, 70, 190, 90].forEach((w, i) => lb.setColumnWidth(11 + i, w));
 }
 
 /** Trips columns P–R: points that are ticked by the GL AND verified by Admin (read live from the GL tab). */

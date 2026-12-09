@@ -215,13 +215,13 @@ main{padding:26px 0 40px}
 <linearGradient id="gGo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6dc93"/><stop offset=".5" stop-color="#c9a55a"/><stop offset="1" stop-color="#8a6420"/></linearGradient>
 <symbol id="star" viewBox="0 0 100 100"><polygon points="50.0,2.0 64.0,16.1 83.9,16.1 83.9,36.0 98.0,50.0 83.9,64.0 83.9,83.9 64.0,83.9 50.0,98.0 36.0,83.9 16.1,83.9 16.1,64.0 2.0,50.0 16.1,36.0 16.1,16.1 36.0,16.1"/></symbol></defs></svg>
   <section class="sec" id="board">
-    <header><div><div class="eye"><span id="ptsN">83</span>-point score</div><h2>Leaderboard <span class="ar" lang="ar">لوحة الشرف</span></h2><p class="sub">1 point per checkpoint ticked by the GL <b>and</b> verified by Admin. Maximum <span id="ptsM">83</span> per trip. Ranks update as Admin verifies.</p></div></header>
+    <header><div><div class="eye"><span id="ptsN">83</span>-point score</div><h2>Leaderboard <span class="ar" lang="ar">لوحة الشرف</span></h2><p class="sub">1 point per checkpoint ticked by the GL <b>and</b> verified by Admin. Maximum <span id="ptsM">83</span> per trip. GL standings add up every trip a GL leads — current and future. Ranks update as Admin verifies.</p></div></header>
     <div class="card t lbx"><div class="band"></div>
       <div class="podium" id="podium"></div>
-      <div class="tools"><select id="lbF" aria-label="Which trips"><option value="all">All trips</option><option value="month">Travel this month</option><option value="on">On tour now</option><option value="done">Completed tours</option></select></div>
+      <div class="tools"><select id="lbV" aria-label="Leaderboard view"><option value="gl">GL standings · all trips added up</option><option value="trip">Each trip separately</option></select><select id="lbF" aria-label="Which trips"><option value="all">All trips</option><option value="month">Travel this month</option><option value="on">On tour now</option><option value="done">Completed tours</option></select></div>
       <div class="legend"><span><i style="background:#e3f4e8;border:2px solid var(--ok)"></i>Verified &amp; approved</span><span><i style="background:#fde9c8;border:2px solid #d99a20"></i>Pending Admin verification</span><span><i style="background:#f2f1ee;border:2px solid #c9c6bd"></i>Not started</span></div>
       <div class="gl2" id="gemKey"></div>
-      <table class="tbl"><thead><tr><th>Rank</th><th>GL name</th><th>Trip</th><th>Verified points</th><th class="num">Pending</th><th class="num">Completion</th></tr></thead><tbody id="lbBody"></tbody></table>
+      <table class="tbl"><thead><tr><th>Rank</th><th>GL name</th><th id="lbTh">Trip</th><th>Verified points</th><th class="num">Pending</th><th class="num">Completion</th></tr></thead><tbody id="lbBody"></tbody></table>
     </div>
   </section>
 
@@ -412,16 +412,20 @@ const RKG=["gEm","gRu","gSa"],RKN=["Emerald","Ruby","Sapphire"],RKC=["c-em","c-r
 $("gemKey").innerHTML='<b style="color:var(--side)">Gem tier</b>'+Object.values(GEMS).map(g=>`<span>${gemSvg(g[0])}<b>${g[1]}</b> ${g[2]} verified</span>`).join("");
 function drawLB(){if(!DATA)return;const M=model(DATA),t=M.t,f=$("lbF").value;
  let L=M.trips.filter(x=>f==="all"||(f==="on"&&x.state==="on")||(f==="done"&&x.state==="done")||(f==="month"&&x.start&&x.start.getMonth()===t.getMonth()&&x.start.getFullYear()===t.getFullYear()));
- L.sort((a,b)=>b.vp-a.vp||(b.start||0)-(a.start||0));
+ const byGL=$("lbV").value==="gl";$("lbTh").textContent=byGL?"Trips":"Trip";
+ if(byGL){const m={};L.forEach(x=>{const k=x.gl||"—";const g=m[k]||(m[k]={id:null,gl:k,n:0,vp:0,pend:0,total:0,start:null,state:"",tour:""});
+   g.n++;g.vp+=x.vp;g.pend+=x.pend;g.total+=(x.total||TOTAL);if(x.state==="on")g.state="on";if(!g.start||(x.start&&x.start>g.start)){g.start=x.start;g.tour=x.tour}});
+  L=Object.values(m)}
+ L.sort((a,b)=>b.vp-a.vp||(b.vp/(b.total||TOTAL))-(a.vp/(a.total||TOTAL))||(b.start||0)-(a.start||0));
  let rank=0,prev=null;L.forEach((x,i)=>{if(!(x.vp>0)){x.rank=null;return}if(x.vp!==prev){rank=i+1;prev=x.vp}x.rank=rank});
  const top=L.filter(x=>x.rank&&x.rank<=3).slice(0,3),PL=["1st","2nd","3rd"];
  $("podium").innerHTML=[0,1,2].map(i=>{const x=top[i];if(!x)return `<div class="pd p${i+1} empty">${gemSvg("gPe","gem")}<div class="pl c-pe">${PL[i]} place</div><b class="nm">Awaiting verification</b><div class="tr">Verified points fill this spot</div></div>`;
   const tot=x.total||TOTAL,pc=Math.round(x.vp/tot*100),k=x.rank-1;
-  return `<div class="pd p${i+1}" role="button" tabindex="0" data-trip="${esc(x.id)}">${gemSvg(RKG[k],"gem")}<div class="pl ${RKC[k]}">${PL[k]} · ${RKN[k]}</div><b class="nm">${esc(x.gl)}</b><div class="tr">${esc(x.tour||"Tour")} · ${fd(x.start)}</div><div class="sc">${x.vp}<small> / ${tot} · ${pc}%</small></div></div>`}).join("");
+  return `<div class="pd p${i+1}" role="button" tabindex="0" ${x.id?`data-trip="${esc(x.id)}"`:`data-gl="${esc(x.gl)}"`}>${gemSvg(RKG[k],"gem")}<div class="pl ${RKC[k]}">${PL[k]} · ${RKN[k]}</div><b class="nm">${esc(x.gl)}</b><div class="tr">${x.id?`${esc(x.tour||"Tour")} · ${fd(x.start)}`:`${x.n} trip${x.n===1?"":"s"} · latest ${fd(x.start)}`}</div><div class="sc">${x.vp}<small> / ${tot} · ${pc}%</small></div></div>`}).join("");
  $("lbBody").innerHTML=L.map(x=>{const tot=x.total||TOTAL,pc=Math.round(x.vp/tot*100),t=tierOf(pc);
   const rk=x.rank?(x.rank<=3?`<span class="rk">${gemSvg(RKG[x.rank-1])}<b>${x.rank}</b></span>`:`<span class="rk plain"><svg viewBox="0 0 100 100"><use href="#star" fill="#fbf6ea" stroke="#c9a55a" stroke-width="4"/></svg><b>${x.rank}</b></span>`):`<span class="rk none" title="Not ranked until Admin verifies a point"><svg viewBox="0 0 100 100"><use href="#star" fill="#f2f1ee" stroke="#c9c6bd" stroke-width="4"/></svg><b>—</b></span>`;
-  return `<tr class="click${x.rank&&x.rank<=3?" top":""}" data-trip="${esc(x.id)}"><td class="k" data-l="Rank">${rk}</td><td data-l="GL">${esc(x.gl)} ${x.state==="on"?'<span class="tag on" style="margin-left:6px">On tour</span>':""}</td><td data-l="Trip">${esc(x.tour||"Tour")}<br><span style="color:var(--mute);font-size:13px">${fd(x.start)}</span></td><td data-l="Verified points"><div class="mini">${bar(pc)}<span class="pts">${x.vp} <small>/ ${tot}</small></span></div></td><td class="num" data-l="Pending">${x.pend?`<span class="pend">${x.pend}</span>`:"0"}</td><td class="num r" data-l="Completion">${t?`<span class="tier ${t}">${gemSvg(GEMS[t][0])}${pc}%</span>`:`<b>${pc}%</b>`}</td></tr>`}).join("")||'<tr><td colspan="6" class="empty">No trips to rank yet.</td></tr>'}
-$("lbF").addEventListener("change",drawLB);
+  return `<tr class="click${x.rank&&x.rank<=3?" top":""}" ${x.id?`data-trip="${esc(x.id)}"`:`data-gl="${esc(x.gl)}"`}><td class="k" data-l="Rank">${rk}</td><td data-l="GL">${esc(x.gl)} ${x.state==="on"?'<span class="tag on" style="margin-left:6px">On tour</span>':""}</td><td data-l="${x.id?"Trip":"Trips"}">${x.id?`${esc(x.tour||"Tour")}<br><span style="color:var(--mute);font-size:13px">${fd(x.start)}</span>`:`<b>${x.n}</b> trip${x.n===1?"":"s"}<br><span style="color:var(--mute);font-size:13px">Latest ${fd(x.start)}</span>`}</td><td data-l="Verified points"><div class="mini">${bar(pc)}<span class="pts">${x.vp} <small>/ ${tot}</small></span></div></td><td class="num" data-l="Pending">${x.pend?`<span class="pend">${x.pend}</span>`:"0"}</td><td class="num r" data-l="Completion">${t?`<span class="tier ${t}">${gemSvg(GEMS[t][0])}${pc}%</span>`:`<b>${pc}%</b>`}</td></tr>`}).join("")||'<tr><td colspan="6" class="empty">No trips to rank yet.</td></tr>'}
+$("lbF").addEventListener("change",drawLB);$("lbV").addEventListener("change",drawLB);
 
 const isRemoved=n=>GLL.some(g=>g.name===n&&g.status==="Removed");
 function glStats(){const M=model(DATA);const names=new Set([...GLS,...M.trips.map(x=>x.gl).filter(Boolean)]);
