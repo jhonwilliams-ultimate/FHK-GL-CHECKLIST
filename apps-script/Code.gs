@@ -18,7 +18,7 @@
  * Tabs:
  *   Schedule       tour dates with the allocated GL, bus and tour name
  *   GL list        Group Leaders (Active / Removed) and their previous names
- *   Leaderboard    every trip ranked by verified points (live formulas)
+ *   Leaderboard    every trip ranked by verified points (live formulas); no rank until Admin verifies a point
  *   Trips          one row per GL trip (overview, with a link to the GL's own tab)
  *   Activity log   every tick / untick, with time
  *   Trip reports   the final report each GL submits at the end of the trip
@@ -70,7 +70,7 @@ function setup() {
   });
   // Leaderboard: live formulas over Trips — re-ranks the moment Admin ticks a box
   const lb = ss.getSheetByName('Leaderboard');
-  lb.getRange('A2').setFormula('=ARRAYFORMULA(IF(B2:B="","",COUNTIF(E2:E,">"&E2:E)+1))');
+  lb.getRange('A2').setFormula('=ARRAYFORMULA(IF(B2:B="","",IF(E2:E>0,COUNTIF(E2:E,">"&E2:E)+1,"—")))');
   lb.getRange('B2').setFormula('=IFERROR(SORT(FILTER({Trips!B2:B,Trips!C2:C,Trips!E2:E,Trips!P2:P,Trips!Q2:Q,Trips!R2:R,Trips!A2:A},Trips!A2:A<>""),4,FALSE,3,FALSE),"")');
   lb.getRange('G2:G').setNumberFormat('0%');
   lb.getRange('D2:D').setNumberFormat('dd mmm yyyy');
