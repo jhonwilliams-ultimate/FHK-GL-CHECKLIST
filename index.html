@@ -157,9 +157,9 @@ a{color:var(--g2)}button,input{font:inherit}
     </div>
     <div class="fields">
       <div><label>Group Leader <span class="req">*</span></label><div class="glbox" id="glBox"></div></div>
-      <div><label for="tname">Tour name <span class="req">*</span></label><input id="tname" placeholder="e.g. KUN 24 DEC 2026 (5D)" autocomplete="off"></div>
-      <div><label for="tdays">Tour days</label><input id="tdays" autocomplete="off" type="number" min="1" max="30" inputmode="numeric" placeholder="e.g. 5"></div>
-      <div><label for="tdate">Travel date <span class="req">*</span></label><input id="tdate" type="date" autocomplete="off"></div>
+      <div><label for="tname">Group name <span class="req">*</span></label><select id="tname" autocomplete="off"><option value="">Log in to see your tours</option></select><small class="gnote" id="gnote"></small></div>
+      <div><label for="tdays">Tour days</label><input id="tdays" readonly tabindex="-1" placeholder="From the schedule"></div>
+      <div><label for="tdate">Travel date</label><input id="tdate" type="date" readonly tabindex="-1"></div>
     </div>
     <div class="sync" id="sync"><i></i><span id="syncTxt">Checking office sheet…</span></div>
     <div class="stats">
@@ -224,6 +224,8 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
 .glbox b{flex:1;min-width:0;font-size:16px;display:flex;align-items:center;gap:7px}.glbox b svg{flex:none;color:var(--ok)}
 .glbox .lk{border:0;background:none;color:var(--g);font-weight:600;font-size:13.5px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:6px 4px;min-height:32px}
 .glbox.out{border-style:dashed}.glbox.out span{flex:1;color:var(--mute);font-size:15px}.glbox.miss{border-color:var(--warn);box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 18%,transparent)}
+.fields input[readonly]{background:#f7f3ea;color:var(--ink);cursor:default}
+.gnote{display:block;font-size:12.5px;color:var(--mute);margin-top:5px;min-height:0}.gnote.warn{color:var(--warn);font-weight:600}
 .af label{display:block;font-size:13.5px;color:var(--mute);margin:12px 0 5px}
 .af input,.af select{width:100%;height:46px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:0 12px;font-size:16px}
 .af input.pin{letter-spacing:.3em;font-size:20px}
@@ -372,6 +374,8 @@ const S=[
 const ENDPOINT="https://script.google.com/macros/s/AKfycbxrf0DvNQEJsymys1JFg26nIgocuTN0DrtFMAO0XAcfAerRBRAIWv8kigxf5aGXgaeeow/exec";
 /* GL names: live list from the office sheet (managed in the dashboard); schedule.js is the offline fallback */
 let GLS=window.FHK_GLS||[],REN={};
+let SCH=window.FHK_SCH||[];
+try{const c=JSON.parse(localStorage.getItem("fhk-sched")||"null");if(Array.isArray(c)&&c.length)SCH=c}catch(e){}
 try{const c=JSON.parse(localStorage.getItem("fhk-gls")||"null");if(c&&Array.isArray(c.gls)&&c.gls.length){GLS=c.gls;REN=c.renames||{}}}catch(e){}
 const rn=v=>String(v||"").split(/\s+or\s+/i).map(x=>REN[x.trim()]||x.trim()).join(" or ");
 const K="fhk-gl-v1";let st={};try{st=JSON.parse(localStorage.getItem(K))||{}}catch(e){}
@@ -430,7 +434,7 @@ const glBox=document.getElementById("glBox");
 function renderGLBox(){if(AU){glBox.className="glbox";glBox.innerHTML=`<b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l4 4 10-10"/></svg>${esc(AU.gl)}</b><button type="button" class="lk" id="chPin">Change PIN</button><button type="button" class="lk" id="lgOut">Log out</button>`}
  else{glBox.className="glbox out";glBox.innerHTML=`<span>Not logged in</span><button type="button" class="btn sm" id="lgIn">Log in</button>`}}
 function applyLogin(gl){if(st.gl&&st.gl!==gl&&Object.keys(st.c).length){st={c:{},gl,tid:newId()};toast("New checklist for "+gl+" — the previous trip stays saved in the office")}else st.gl=gl;
- save();renderGLBox();fillTrip();render();renderSch();tripChanged()}
+ save();renderGLBox();fillTrip();render();renderSch();syncGroup();tripChanged()}
 const ldlg=document.getElementById("ldlg"),lgl=document.getElementById("lgl"),lpin=document.getElementById("lpin"),lerr=document.getElementById("lerr");
 function openLogin(msg){lgl.innerHTML=`<option value="">Select your name…</option>`+[...GLS].sort((a,b)=>a.localeCompare(b)).map(n=>`<option>${esc(n)}</option>`).join("");
  lgl.value=(st.gl&&GLS.includes(st.gl))?st.gl:"";lpin.value="";lerr.textContent=msg||"";try{ldlg.showModal()}catch(e){ldlg.setAttribute("open","")}setTimeout(()=>(lgl.value?lpin:lgl).focus(),50)}
@@ -454,20 +458,49 @@ document.getElementById("pform").addEventListener("submit",async e=>{e.preventDe
  catch(err){perr.textContent="No connection. Please try again when online."}
  go.disabled=false;go.textContent="Save PIN"});
 document.getElementById("pno").addEventListener("click",()=>pdlg.close());
-function logout(msg){AU=null;saveAU();renderGLBox();renderSch();if(msg)openLogin(msg)}
+function logout(msg){AU=null;saveAU();renderGLBox();renderSch();fillTrip();if(msg)openLogin(msg)}
 glBox.addEventListener("click",e=>{const id=e.target.id;
  if(id==="lgIn")openLogin();
  if(id==="lgOut"){logout();toast("Logged out — ticks on this phone are kept")}
  if(id==="chPin"){["pold","pnew","pnew2"].forEach(i=>document.getElementById(i).value="");perr.textContent="";try{pdlg.showModal()}catch(err){pdlg.setAttribute("open","")}setTimeout(()=>document.getElementById("pold").focus(),50)}});
 async function checkMe(){if(!AU||!ENDPOINT)return;try{const d=await fetch(ENDPOINT+"?"+new URLSearchParams({action:"me",token:AU.token})).then(r=>r.json());
  if(d.error==="auth")logout("Your PIN was changed or reset. Please log in again.");else if(d.gl&&d.gl!==AU.gl){AU.gl=d.gl;saveAU();st.gl=d.gl;save();renderGLBox()}}catch(e){}}
-function fillTrip(){tn.value=st.name||"";tdy.value=st.days||"";td.value=st.date||""}
+/* ---------- Group name: the GL's tours from the management schedule ---------- */
+const sid=r=>r[7]||(r[0]+"|"+r[4]);
+const ymd=v=>{const [y,m,d]=String(v).split("-").map(Number);return new Date(y,m-1,d)};
+const GM=["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+const gname=r=>{const d=ymd(r[0]);return [String(r[6]||"").trim().toUpperCase(),String(d.getDate()).padStart(2,"0")+" "+GM[d.getMonth()]+" "+d.getFullYear(),r[4],r[3]+"D"].filter(x=>x&&String(x).trim()).join(" · ")};
+const glOf=r=>String(r[5]||"").split(/\s+or\s+/i).map(x=>(REN[x.trim()]||x.trim()));
+function myTours(){if(!AU)return[];const t=new Date();t.setHours(0,0,0,0);t.setDate(t.getDate()-14);
+ return SCH.filter(r=>glOf(r).includes(AU.gl)&&(()=>{const e=ymd(r[0]);e.setDate(e.getDate()+(+r[3]||1)-1);return e>=t})()||sid(r)===st.sched)}
+function fillTrip(){const mine=myTours(),gn=document.getElementById("gnote");
+ let opts=AU?(mine.length?`<option value="">Select your group…</option>`:`<option value="">No tours assigned to you yet</option>`):`<option value="">Log in to see your tours</option>`;
+ opts+=mine.map(r=>`<option value="${esc(sid(r))}">${esc(gname(r))}</option>`).join("");
+ const cur=st.sched&&mine.some(r=>sid(r)===st.sched);
+ if(st.name&&!cur)opts+=`<option value="__cur">${esc(st.name)}</option>`;
+ tn.innerHTML=opts;tn.value=cur?st.sched:(st.name?"__cur":"");tn.disabled=!AU;
+ const row=st.sched&&SCH.find(r=>sid(r)===st.sched);
+ if(st.name&&st.sched&&!row){gn.className="gnote warn";gn.textContent="This tour was removed from the schedule — check with FHK Office."}
+ else if(row&&AU&&!glOf(row).includes(AU.gl)){gn.className="gnote warn";gn.textContent="This tour is now assigned to "+row[5]+"."}
+ else if(st.name&&!st.sched){gn.className="gnote warn";gn.textContent="Not linked to the schedule — choose your group from the list."}
+ else{gn.className="gnote";gn.textContent=AU&&mine.length?"Tours assigned to you by FHK Office":""}
+ tdy.value=st.days||"";td.value=st.date||""}
+/* Keep the chosen group in step with the schedule management edits */
+function syncGroup(){if(!AU)return;let ch=false;
+ if(!st.sched&&st.date){const r=SCH.find(x=>x[0]===st.date&&glOf(x).includes(AU.gl));if(r){st.sched=sid(r);ch=true}}
+ const row=st.sched&&SCH.find(r=>sid(r)===st.sched);
+ if(row&&glOf(row).includes(AU.gl)){const g=gname(row);if(g!==st.name||row[0]!==st.date||String(row[3])!==String(st.days)){st.name=g;st.date=row[0];st.days=String(row[3]);ch=true}}
+ if(!st.sched&&!st.name&&!Object.keys(st.c).length){const t=new Date();t.setHours(0,0,0,0);const nx=myTours().find(r=>{const e=ymd(r[0]);e.setDate(e.getDate()+(+r[3]||1)-1);return e>=t});
+  if(nx){st.sched=sid(nx);st.name=gname(nx);st.date=nx[0];st.days=String(nx[3]);ch=true}}
+ fillTrip();if(ch){save();render();tripChanged()}}
+function pickGroup(id){const r=SCH.find(x=>sid(x)===id);if(!r)return;
+ guardTrip({date:r[0],sched:id},()=>{st.sched=id;st.name=gname(r);st.date=r[0];st.days=String(r[3]);fillTrip();tn.classList.remove("miss");tripChanged()},()=>fillTrip())}
 renderGLBox();fillTrip();
 async function loadGL(){if(!ENDPOINT)return;try{const r=await fetch(ENDPOINT+"?action=gls");const d=await r.json();if(!d||!Array.isArray(d.gls)||!d.gls.length)return;
  GLS=d.gls.filter(g=>g.status!=="Removed").map(g=>g.name);REN=d.renames||{};
  try{localStorage.setItem("fhk-gls",JSON.stringify({gls:GLS,renames:REN}))}catch(e){}
  if(st.gl&&REN[st.gl]){st.gl=REN[st.gl];save()}
- renderSch()}catch(e){}}
+ renderSch();fillTrip()}catch(e){}}
 const glName=()=>AU?AU.gl:"";
 const newId=()=>"T"+Date.now().toString(36).toUpperCase()+Math.random().toString(36).slice(2,5).toUpperCase();
 if(!st.tid){st.tid=newId();save()}
@@ -477,20 +510,18 @@ const ndlg=document.getElementById("ndlg");let pendingTrip=null;
 const prettyDate=v=>{if(!v)return"no date";const [y,m,d]=v.split("-").map(Number);return new Date(y,m-1,d).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})};
 function guardTrip(next,apply,revert){
  const c=counts();const nextGl=glName();const nextDate=next.date===undefined?st.date:next.date;
- const changed=next.date!==undefined&&next.date!==st.date;
+ const changed=(next.date!==undefined&&next.date!==st.date)||(next.sched!==undefined&&st.sched&&next.sched!==st.sched);
  if(!c.done||!changed){apply();return}
  pendingTrip={apply,revert};
  document.getElementById("nmsg").innerHTML=`<p style="margin:0 0 8px">This phone has <b>${c.done} ticked items</b> for <b>${esc(glName()||"—")}</b> · ${esc(prettyDate(st.date))}.</p><p style="margin:0 0 8px">You are changing it to <b>${esc(nextGl||"—")}</b> · ${esc(prettyDate(nextDate))}.</p><p style="margin:0;color:var(--mute);font-size:14.5px">Start a new trip to begin a fresh checklist. The last trip stays saved in the FHK Office sheet.</p>`;
  try{ndlg.showModal()}catch(e){ndlg.setAttribute("open","")}}
 document.getElementById("nnew").addEventListener("click",()=>{const p=pendingTrip;pendingTrip=null;ndlg.close();if(!p)return;
  if(tripT){clearTimeout(tripT);tripT=null;if(glName()&&st.name&&st.date)send("trip",{})}
- st={c:{},gl:st.gl,name:st.name,days:st.days,date:st.date,tid:newId()};p.apply();toast("New trip started — fresh checklist")});
+ st={c:{},gl:st.gl,name:st.name,days:st.days,date:st.date,sched:st.sched,tid:newId()};p.apply();toast("New trip started — fresh checklist")});
 document.getElementById("nkeep").addEventListener("click",()=>{const p=pendingTrip;pendingTrip=null;ndlg.close();if(p)p.apply()});
 ndlg.addEventListener("cancel",()=>{const p=pendingTrip;pendingTrip=null;if(p&&p.revert)p.revert()});
-tn.addEventListener("input",()=>{st.name=tn.value;tn.classList.remove("miss");tripChanged()});
-tdy.addEventListener("input",()=>{st.days=tdy.value;tripChanged()});
-td.addEventListener("change",()=>{const v=td.value;guardTrip({date:v},()=>{st.date=v;fillTrip();td.classList.remove("miss");tripChanged()},()=>fillTrip())});
-function needTrip(){if(!AU){glBox.classList.add("miss");openLogin();return true}glBox.classList.remove("miss");const miss=[];if(!(st.name||"").trim())miss.push(tn);if(!st.date)miss.push(td);
+tn.addEventListener("change",()=>{const v=tn.value;if(!v||v==="__cur"){fillTrip();return}pickGroup(v)});
+function needTrip(){if(!AU){glBox.classList.add("miss");openLogin();return true}glBox.classList.remove("miss");const miss=[];if(!(st.name||"").trim()||!st.date)miss.push(tn);
  if(!miss.length)return false;miss.forEach(x=>x.classList.add("miss"));document.querySelector(".trip").scrollIntoView({block:"start"});setTimeout(()=>miss[0].focus({preventScroll:true}),400);toast("First fill in your name, tour name and travel date");return true}
 const label=id=>{const it=all.find(x=>x.id===id);return it?it.t:id};
 const secTitle=id=>{const s=S.find(x=>x.id===id.split("-")[0]);return s?s.title:""};
@@ -537,15 +568,13 @@ document.getElementById("copyForm").addEventListener("click",async()=>{
 });
 
 /* schedule rows [date, day, hijri, days, bus, gl, tour] — live from the office sheet; schedule.js is the offline fallback */
-let SCH=window.FHK_SCH||[];
-try{const c=JSON.parse(localStorage.getItem("fhk-sched")||"null");if(Array.isArray(c)&&c.length)SCH=c}catch(e){}
 const WD=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 let schedAt="";
 const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 async function loadSched(){if(!ENDPOINT)return;try{const d=await (await fetch(ENDPOINT+"?action=sched")).json();if(!d||!Array.isArray(d.sched)||!d.sched.length)return;
- SCH=d.sched.map(x=>{const [y,m,dd]=x.date.split("-").map(Number);return[x.date,WD[new Date(y,m-1,dd).getDay()],x.hijri,+x.days||3,x.bus,x.gl,x.tour||""]});
+ SCH=d.sched.map(x=>{const [y,m,dd]=x.date.split("-").map(Number);return[x.date,WD[new Date(y,m-1,dd).getDay()],x.hijri,+x.days||3,x.bus,x.gl,x.tour||"",x.id||""]});
  try{localStorage.setItem("fhk-sched",JSON.stringify(SCH))}catch(e){}
- schedAt=new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});renderSch()}catch(e){}}
+ schedAt=new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});renderSch();syncGroup()}catch(e){}}
 const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const pd=v=>{const [y,m,d]=v.split("-").map(Number);return new Date(y,m-1,d)};
 function renderSch(){
@@ -564,7 +593,7 @@ function renderSch(){
   shown++;
   const tag=past?'<span class="tag">Completed</span>':on?'<span class="tag on">On tour</span>':i===nextIdx?`<span class="tag next">Next · ${dd===0?"today":dd===1?"tomorrow":"in "+dd+" days"}</span>`:`<span class="tag up">In ${dd} days</span>`;
   const name=r[6]?r[6]:`KUN ${d.getDate()} ${MON[d.getMonth()].toUpperCase()} ${d.getFullYear()} (${r[3]}D) ${r[4]}`;
-  return `<tr class="${past?"past":""} ${i===nextIdx&&!on?"nx":""}"><td class="no">${i+1}</td><td class="dt"><b>${esc(lbl)}</b><small>${esc(r[1])}</small></td><td class="nm">${esc(glN)}</td><td class="tr">${r[6]?esc(r[6]):'<span class="none">—</span>'}</td><td class="dh"><span class="dz d${r[3]}">${r[3]} days</span> · <span class="hj">${esc(r[2])}</span></td><td class="bs">${esc(r[4])}</td><td class="meta">${r[6]?esc(r[6])+" · ":""}${esc(r[2])} · ${r[3]} days · Bus ${esc(r[4])}</td><td class="st">${tag}</td><td class="ac">${past||(AU&&!String(glN).split(/\s+or\s+/i).map(x=>x.trim()).includes(AU.gl))?"":`<button class="mine" data-n="${esc(name)}" data-d="${r[0]}" data-days="${r[3]}" data-gl="${esc(glN)}">Set as my trip</button>`}</td></tr>`}).join("");
+  return `<tr class="${past?"past":""} ${i===nextIdx&&!on?"nx":""}"><td class="no">${i+1}</td><td class="dt"><b>${esc(lbl)}</b><small>${esc(r[1])}</small></td><td class="nm">${esc(glN)}</td><td class="tr">${r[6]?esc(r[6]):'<span class="none">—</span>'}</td><td class="dh"><span class="dz d${r[3]}">${r[3]} days</span> · <span class="hj">${esc(r[2])}</span></td><td class="bs">${esc(r[4])}</td><td class="meta">${r[6]?esc(r[6])+" · ":""}${esc(r[2])} · ${r[3]} days · Bus ${esc(r[4])}</td><td class="st">${tag}</td><td class="ac">${past||(AU&&!String(glN).split(/\s+or\s+/i).map(x=>x.trim()).includes(AU.gl))?"":`<button class="mine" data-id="${esc(sid(r))}">Set as my trip</button>`}</td></tr>`}).join("");
  document.getElementById("schBody").innerHTML=rows;
  document.getElementById("schEmpty").hidden=shown>0;
  document.getElementById("schCount").textContent=up+" upcoming";
@@ -575,8 +604,7 @@ document.getElementById("q").addEventListener("input",renderSch);
 document.getElementById("showPast").addEventListener("change",renderSch);
 document.getElementById("schBody").addEventListener("click",e=>{const b=e.target.closest(".mine");if(!b)return;
  if(!AU){openLogin();return}
- const nb={name:b.dataset.n,date:b.dataset.d,days:b.dataset.days};
- guardTrip({date:nb.date},()=>{st.name=nb.name;st.date=nb.date;st.days=nb.days;fillTrip();tripChanged();toast("Set as your trip — "+st.name);document.querySelector(".trip").scrollIntoView({block:"start"})})});
+ pickGroup(b.dataset.id);toast("Set as your trip");document.querySelector(".trip").scrollIntoView({block:"start"})});
 const rdlg=document.getElementById("rdlg");
 document.getElementById("reportBtn").addEventListener("click",()=>{if(needTrip())return;const c=counts();const miss=all.filter(x=>!st.c[x.id]).length;
  document.getElementById("rsum").innerHTML=`<p style="margin:0 0 6px"><b>${esc(glName())}</b> · ${esc(st.name)}</p><p style="margin:0">${c.done}/${c.total} items done (${c.pct}%) · Checkpoints ${c.cp}/${CPN} · Photos ${c.ph}/9${miss?`<br><span style="color:var(--warn)">${miss} item${miss>1?"s":""} not ticked will be listed in the report.</span>`:""}</p>`;
