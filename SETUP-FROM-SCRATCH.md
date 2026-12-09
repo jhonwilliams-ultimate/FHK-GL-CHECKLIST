@@ -1,0 +1,65 @@
+# FHK GL Trip Checklist — set up from scratch
+
+Use this to rebuild the whole system on a new Google account and any web host.
+
+## What is in this package
+
+| File | What it is |
+|---|---|
+| `index.html` | GL checklist site (what GLs open on their phone) |
+| `dashboard.html` | Management dashboard (PIN protected) |
+| `schedule.js` | Starting GL list and tour schedule (used once to fill an empty sheet, and as an offline fallback) |
+| `assets/fhk-logo.svg`, `assets/fhk-icon.svg` | Logo and app icon |
+| `apps-script/Code.gs` | The office script: receives ticks, writes the Google Sheet, logins, leaderboard |
+| `SETUP.md` | Day-to-day guide: verifying, managing GLs, schedule, PINs |
+
+The two HTML pages are static files: they work on any web host (GitHub Pages, Netlify, Cloudflare Pages, Vercel, your own server). Everything they save goes to the Google Sheet through the Apps Script web app.
+
+## 1. Create the Google Sheet
+
+1. Sign in to the Google account that will own the records. Go to **sheets.new** and name the sheet **FHK GL Trip Records**.
+2. Copy the sheet's ID from its address: `https://docs.google.com/spreadsheets/d/`**`THIS-PART`**`/edit`.
+
+## 2. Create the Apps Script
+
+1. Go to **script.google.com → New project**. Name it **FHK GL Checklist Receiver**.
+2. Delete everything in `Code.gs`, paste the contents of `apps-script/Code.gs`, and save.
+3. Near the top, replace the value of `SHEET_ID` with the ID from step 1.2.
+4. **Project Settings → Script properties → Add property**:
+   - `DASH_PIN` = the dashboard PIN you want management to use (digits).
+   - Leave `GL_AUTH`, `AUTH_SECRET` and `CHECKLIST` alone: the script creates them itself.
+5. In the function list choose **setup** and click **Run**. Approve the permissions (Advanced → Go to project → Allow). This creates the tabs: Leaderboard, Trips, Activity log, Trip reports, GL list, Schedule.
+6. **Deploy → New deployment → Web app**:
+   - Execute as: **Me**
+   - Who has access: **Anyone**
+   - Deploy, then copy the **Web app URL** (ends in `/exec`).
+
+## 3. Connect the pages to the script
+
+Paste the Web app URL into both pages:
+
+- `index.html`: the line `const ENDPOINT="…";`
+- `dashboard.html`: the line `const API="…";`
+
+## 4. Put the pages online
+
+Upload `index.html`, `dashboard.html`, `schedule.js` and the `assets` folder, keeping the same folder layout, to any static host. Examples:
+- **GitHub Pages:** push to a repo, then Settings → Pages → Deploy from branch `main`, folder `/ (root)`.
+- **Netlify / Cloudflare Pages:** drag and drop the folder.
+
+The site must be served over **https**.
+
+## 5. First run
+
+1. Open `dashboard.html`, enter the `DASH_PIN`. On first load it fills the empty GL list and schedule from `schedule.js`.
+2. **Manage GLs:** check the names, then **Set PIN** for every active GL and share each PIN privately.
+3. Open `index.html` on a phone, log in as a GL and tick one item. It should show "Connected to FHK Office sheet", and the GL's own trip tab appears in the sheet.
+
+## Updating the script later
+
+After any change to `Code.gs`: save, then **Deploy → Manage deployments → Edit (pencil) → Version: New version → Deploy**. This keeps the same Web app URL, so the pages need no change.
+
+## Keep private
+
+- The dashboard PIN (`DASH_PIN`) and the Script properties `GL_AUTH` and `AUTH_SECRET`.
+- Share only the GL checklist page with GLs; the dashboard link and PIN with management only.
