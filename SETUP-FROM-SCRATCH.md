@@ -11,7 +11,8 @@ Use this to rebuild the whole system on a new Google account and any web host.
 | `schedule.js` | Starting GL list and tour schedule (used once to fill an empty sheet, and as an offline fallback) |
 | `assets/fhk-logo.svg`, `assets/fhk-icon.svg` | Logo and app icon |
 | `apps-script/Code.gs` | The office script: receives ticks, writes the Google Sheet, logins, leaderboard |
-| `SETUP.md` | Day-to-day guide: verifying, managing GLs, schedule, PINs |
+| `SETUP.md` | Day-to-day guide: verifying, managing GLs, schedule, PINs, group names |
+| `data/FHK GL Trip Records backup <date>.xlsx` | Backup of all records from the Google Sheet (in the full package only) |
 
 The two HTML pages are static files: they work on any web host (GitHub Pages, Netlify, Cloudflare Pages, Vercel, your own server). Everything they save goes to the Google Sheet through the Apps Script web app.
 
@@ -54,6 +55,16 @@ The site must be served over **https**.
 1. Open `dashboard.html`, enter the `DASH_PIN`. On first load it fills the empty GL list and schedule from `schedule.js`.
 2. **Manage GLs:** check the names, then **Set PIN** for every active GL and share each PIN privately.
 3. Open `index.html` on a phone, log in as a GL and tick one item. It should show "Connected to FHK Office sheet", and the GL's own trip tab appears in the sheet.
+
+## Restoring your data from a backup
+
+The backup file `FHK GL Trip Records backup <date>.xlsx` holds every tab: Leaderboard, Trips, Activity log, Trip reports, GL list, Schedule and one tab per GL trip with the GL's ticks and the Admin "Verified by Admin" ticks.
+
+1. In Google Drive: **New → File upload**, pick the .xlsx, then open it and **File → Save as Google Sheets**. Use that new sheet's ID as `SHEET_ID` in step 2.3 (skip creating an empty sheet in step 1).
+2. After pasting `Code.gs` and adding `DASH_PIN`, run **restoreAfterImport** once (instead of `setup`). Excel cuts tab names to 31 characters; this gives each GL trip tab its full name back and rebuilds the verified-points and leaderboard formulas.
+3. Continue with step 2.6 (deploy) onwards.
+
+Not inside the backup (set again on the new setup): the dashboard PIN and each GL's PIN. GLs keep their ticks; they only need to log in again with the new PIN.
 
 ## Updating the script later
 

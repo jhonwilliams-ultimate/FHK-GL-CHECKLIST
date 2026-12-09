@@ -445,6 +445,33 @@ function upgradeAll_(ss, c) {
 
 /* ---------- Trips overview ---------- */
 
+/**
+ * Run once after restoring a backup (.xlsx imported into a new Google Sheet).
+ * Excel cuts tab names to 31 characters, so this gives each GL trip tab its full name back,
+ * relinks it from the Trips tab and rebuilds the verified-points and leaderboard formulas.
+ * Admin ticks ("Verified by Admin") are kept.
+ */
+function restoreAfterImport() {
+  const ss = book_();
+  const tr = ss.getSheetByName('Trips');
+  const n = tr.getLastRow() - 1;
+  if (n > 0) {
+    const names = tr.getRange(2, 15, n, 1).getDisplayValues();
+    names.forEach((r, i) => {
+      const full = String(r[0] || '').trim();
+      if (!full) return;
+      let tab = ss.getSheetByName(full);
+      if (!tab) {
+        tab = ss.getSheets().find(t => MAIN.indexOf(t.getName()) < 0 && full.indexOf(t.getName()) === 0 && t.getName().length >= 20);
+        if (tab) tab.setName(full);
+      }
+      if (!tab) return;
+      tr.getRange(i + 2, 15).setFormula('=HYPERLINK("#gid=' + tab.getSheetId() + '","' + full.replace(/"/g, "'") + '")');
+      verifyFormulas_(tr, i + 2);
+    });
+  }
+  setup();
+}
 function tripRow_(sh, tripId) {
   const hit = sh.getRange('A:A').createTextFinder(tripId).matchEntireCell(true).findNext();
   return hit ? { n: hit.getRow(), existing: true } : { n: sh.getLastRow() + 1, existing: false };
