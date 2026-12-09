@@ -11,7 +11,10 @@
  * Admin verification: each GL tab has "Done by GL" (col A, from the site) and "Verified by Admin" (col B, ticked
  * in the sheet). A point counts only when both are ticked. Leaderboard tab ranks trips by verified points.
  *
+ * GL list: managed from the dashboard (add / rename / remove). Feeds the GL checklist dropdown.
+ *
  * Tabs:
+ *   GL list        Group Leaders (Active / Removed) and their previous names
  *   Leaderboard    every trip ranked by verified points (live formulas)
  *   Trips          one row per GL trip (overview, with a link to the GL's own tab)
  *   Activity log   every tick / untick, with time
@@ -29,7 +32,8 @@ const book_ = () => SpreadsheetApp.openById(SHEET_ID);
 const GREEN = '#123526', GOLD = '#b8892f';
 const DONE_BG = '#d7f0df', DONE_INK = '#14532d', TODO_BG = '#f1f1ef', TODO_INK = '#8d8d8a';
 const PEND_BG = '#fde9c8', PEND_INK = '#8a4b12';
-const MAIN = ['Leaderboard', 'Trips', 'Activity log', 'Trip reports'];
+const MAIN = ['Leaderboard', 'Trips', 'Activity log', 'Trip reports', 'GL list'];
+const GL_TAB = 'GL list';
 const ADMIN_HEAD = 'Verified by Admin';
 const FIRST_ITEM_ROW = 7;
 
@@ -40,6 +44,7 @@ const HEAD = {
             'Verified points', 'Pending verification', 'Verified %'],
   'Leaderboard': ['Rank', 'GL name', 'Tour name', 'Travel date', 'Verified points', 'Pending verification',
                   'Completion % (verified)', 'Trip ID'],
+  'GL list': ['GL name', 'Status', 'Previous names', 'Updated'],
   'Activity log': ['Received (Kuwait time)', 'GL name', 'Tour name', 'Departure date', 'Tour days',
                    'Section', 'Item', 'Status', 'Phone time', '% complete', 'Trip ID'],
   'Trip reports': ['Received (Kuwait time)', 'GL name', 'Tour name', 'Departure date', 'Tour days',
@@ -79,11 +84,13 @@ function setup() {
 function doGet(e) {
   const p = (e && e.parameter) || {};
   if (!p.action) return ContentService.createTextOutput('FHK GL checklist endpoint is running.');
+  if (p.action === 'gls') return json_(glPublic_(book_()));   // names only, used by the GL checklist dropdown
   const pin = PropertiesService.getScriptProperties().getProperty('DASH_PIN');
   if (!pin || String(p.pin || '') !== pin) { Utilities.sleep(800); return json_({ error: 'pin' }); }
   const ss = book_();
   if (p.action === 'dash') return json_(dash_(ss));
   if (p.action === 'trip') return json_(tripDetail_(ss, String(p.id || '')));
+  if (p.action === 'gl') return json_(glAdmin_(ss, p));
   return json_({ error: 'action' });
 }
 
@@ -131,6 +138,8 @@ function doPost(e) {
   try {
     const d = JSON.parse(e.postData.contents);
     const ss = book_();
+    const ren = glPublic_(ss).renames;          // a phone still using an old GL name is moved to the new one
+    if (d.gl && ren[String(d.gl).trim()]) d.gl = ren[String(d.gl).trim()];
     const now = Utilities.formatDate(new Date(), TZ, 'dd-MMM-yyyy HH:mm');
     applyChecklist_(ss, d);
     if (d.type === 'checklist') return out_('ok');
@@ -156,6 +165,78 @@ function doPost(e) {
     return out_('error: ' + err);
   } finally {
     lock.releaseLock();
+  }
+}
+
+/* ---------- GL list (managed from the dashboard) ----------
+   Tab "GL list": GL name · Status (Active / Removed) · Previous names (old names, separated by |) · Updated.
+   - Active names fill the GL checklist dropdown.
+   - Rename: also renames the GL in Trips, their GL tabs, Activity log and Trip reports. Old names keep working on phones.
+   - Remove: hides the GL from the dropdown. Past trips and scores are kept. Restore brings them back. */
+function glRows_(ss) {
+  const sh = sheet_(ss, GL_TAB);
+  const n = sh.getLastRow() - 1;
+  return { sh, rows: n > 0 ? sh.getRange(2, 1, n, 4).getValues().map(r => r.map(String)) : [] };
+}
+function glPublic_(ss) {
+  const rows = glRows_(ss).rows.filter(r => r[0]);
+  const renames = {};
+  rows.forEach(r => r[2].split('|').map(x => x.trim()).filter(Boolean).forEach(o => { renames[o] = r[0]; }));
+  return { gls: rows.map(r => ({ name: r[0], status: r[1] || 'Active', previous: r[2] })), renames };
+}
+function glAdmin_(ss, p) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    const { sh, rows } = glRows_(ss);
+    const op = String(p.op || ''), name = clean_(p.name), nn = clean_(p.newName);
+    const now = Utilities.formatDate(new Date(), TZ, 'dd-MMM-yyyy HH:mm');
+    const i = rows.findIndex(r => r[0] === name);
+    const taken = x => rows.some(r => r[0].toLowerCase() === x.toLowerCase());
+    if (op === 'seed') {
+      JSON.parse(p.names || '[]').map(x => clean_(x)).filter(x => x && !taken(x))
+        .forEach(x => { sh.appendRow([x, 'Active', '', now]); rows.push([x, 'Active', '', now]); });
+    } else if (op === 'add') {
+      if (!name) return { error: 'name' };
+      if (i >= 0) sh.getRange(i + 2, 2, 1, 3).setValues([['Active', rows[i][2], now]]);
+      else if (taken(name)) return { error: 'exists' };
+      else sh.appendRow([name, 'Active', '', now]);
+    } else if (op === 'remove' || op === 'restore') {
+      if (i < 0) return { error: 'notfound' };
+      sh.getRange(i + 2, 2, 1, 3).setValues([[op === 'remove' ? 'Removed' : 'Active', rows[i][2], now]]);
+    } else if (op === 'rename') {
+      if (i < 0) return { error: 'notfound' };
+      if (!nn) return { error: 'name' };
+      if (nn !== name && taken(nn)) return { error: 'exists' };
+      const prev = rows[i][2].split('|').map(x => x.trim()).filter(x => x && x !== nn);
+      if (!prev.includes(name) && nn !== name) prev.push(name);
+      sh.getRange(i + 2, 1, 1, 4).setValues([[nn, rows[i][1] || 'Active', prev.join(' | '), now]]);
+      if (nn !== name) renameEverywhere_(ss, name, nn);
+    } else return { error: 'op' };
+    return Object.assign({ ok: true }, glPublic_(ss));
+  } finally {
+    lock.releaseLock();
+  }
+}
+function renameEverywhere_(ss, oldName, nn) {
+  ['Activity log', 'Trip reports'].forEach(n => {
+    const s = sheet_(ss, n);
+    if (s.getLastRow() > 1) s.getRange(2, 2, s.getLastRow() - 1, 1).createTextFinder(oldName).matchEntireCell(true).replaceAllWith(nn);
+  });
+  const tr = sheet_(ss, 'Trips');
+  for (let r = 2; r <= tr.getLastRow(); r++) {
+    if (String(tr.getRange(r, 2).getValue()) !== oldName) continue;
+    tr.getRange(r, 2).setValue(nn);
+    const tab = ss.getSheetByName(tr.getRange(r, 15).getDisplayValue());
+    if (!tab) continue;
+    const cur = tab.getName();
+    if (cur.indexOf(oldName + ' · ') === 0) {
+      const want = (nn + cur.slice(oldName.length)).replace(/[:\\\/?*\[\]]/g, '-').slice(0, 95);
+      if (!ss.getSheetByName(want)) tab.setName(want);
+    }
+    const t = String(tab.getRange('A1').getValue());
+    if (t.indexOf(oldName) === 0) tab.getRange('A1').setValue(nn + t.slice(oldName.length));
+    tr.getRange(r, 15).setFormula('=HYPERLINK("#gid=' + tab.getSheetId() + '","' + tab.getName().replace(/"/g, "'") + '")');
   }
 }
 

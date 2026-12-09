@@ -12,6 +12,12 @@ Live site: https://jhonwilliams-ultimate.github.io/FHK-GL-CHECKLIST/
 - Row colours: green = ticked by GL and verified · orange = ticked by GL, waiting for Admin · grey = not done.
 - 1 point per checkpoint only when both are ticked (max 83 per trip). Shown live in the **Leaderboard** tab, the Trips tab (Verified points / Pending verification / Verified %), and the dashboard Leaderboard.
 
+## Managing Group Leaders
+- Dashboard → GL performance → **Manage GLs**: add, edit (rename), remove, restore. Needs the dashboard PIN.
+- The list lives in the sheet's **GL list** tab and feeds the GL checklist dropdown (schedule.js is only the offline fallback / first seed).
+- Rename updates the dropdown, schedule display, dashboard, leaderboard, and the GL's rows in Trips, Activity log, Trip reports and their tab names. Phones still using the old name are moved to the new name automatically.
+- Remove hides the GL from the dropdown; past trips and scores stay. Restore brings them back.
+
 ## Changing the checklist
 - Edit the items in `index.html`. Item texts must stay unique (ticks are matched by item text).
 - The script keeps the newest checklist it has seen (Script properties → `CHECKLIST`). When a GL phone with the new site sends its first update, every existing GL tab gets the new rows automatically, keeping all GL and Admin ticks. Phones still on an old cached page are mapped onto the new list, so tabs never lose rows.

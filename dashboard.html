@@ -195,7 +195,7 @@ main{padding:26px 0 40px}
   </section>
 
   <section class="sec" id="gls">
-    <header><div><div class="eye">All Group Leaders</div><h2>GL performance</h2><p class="sub">Tap a GL to see every trip they have led and each checklist.</p></div></header>
+    <header><div><div class="eye">All Group Leaders</div><h2>GL performance</h2><p class="sub">Tap a GL to see every trip they have led and each checklist.</p></div><button class="btn" id="manageBtn">Manage GLs</button></header>
     <div class="card t">
       <div class="tools"><input type="search" id="q" placeholder="Search GL name" aria-label="Search GL"><select id="sort" aria-label="Sort"><option value="trips">Most trips</option><option value="avg">Best checklist %</option><option value="name">Name A–Z</option><option value="last">Latest trip</option></select></div>
       <table class="tbl"><thead><tr><th>GL name</th><th class="num">Trips tracked</th><th class="num">Scheduled</th><th>Avg checklist</th><th class="num">Avg checkpoints</th><th class="num">Reports</th><th class="num">Verified pts</th><th>Last trip</th></tr></thead><tbody id="glBody"></tbody></table>
@@ -235,6 +235,17 @@ main{padding:26px 0 40px}
 .trow{padding:12px 14px;display:grid;gap:8px;cursor:pointer;text-align:left;font:inherit;color:inherit;width:100%}
 .trow:hover{border-color:var(--amberl)}
 @media(max-width:520px){.st{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.mg{padding:12px 14px;margin-bottom:8px}
+.mgv{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mgt{flex:1 1 220px}.mgt b{display:block}.mgt small{color:var(--mute);font-size:13px}
+.mgr{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mgb{display:flex;gap:8px;flex:none}
+.mgadd{padding:14px;display:grid;gap:8px}.mgadd small{color:var(--mute);font-size:13px}
+.mgadd input,.mgi{flex:1 1 200px;height:44px;border:1.5px solid var(--line);border-radius:9px;padding:0 12px;font-size:16px;background:#fff}
+.btn.sm{min-height:38px;padding:0 12px;font-size:13.5px}
+.btn.del{color:var(--warn);border-color:#e8b4a8}.btn.danger{background:var(--warn);border-color:var(--warn)}
+.mgmsg{padding:12px 14px;background:var(--pill);border-color:#bfe3cb}
+#gls>header .btn{align-self:center}
 .toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,90px);background:var(--side);color:#fff;padding:11px 18px;border-radius:10px;font-size:14px;transition:transform .25s;z-index:60}
 .toast.show{transform:translate(-50%,0)}
 footer{text-align:center;color:var(--mute);font-size:13px;padding:10px 16px 30px}
@@ -247,7 +258,13 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:10px 16px 30px
 <script>
 {
 const API="https://script.google.com/macros/s/AKfycbxrf0DvNQEJsymys1JFg26nIgocuTN0DrtFMAO0XAcfAerRBRAIWv8kigxf5aGXgaeeow/exec";
-const GLS=window.FHK_GLS||[],SCH=window.FHK_SCH||[];
+let GLS=window.FHK_GLS||[];const SCH=window.FHK_SCH||[];
+let GLL=[],REN={};   /* live GL list from the sheet: [{name,status,previous}], old name -> new name */
+const rn=v=>String(v||"").split(/\s+or\s+/i).map(x=>REN[x.trim()]||x.trim()).join(" or ");
+function setGL(d){if(!d||!Array.isArray(d.gls))return;GLL=d.gls;REN=d.renames||{};GLS=GLL.filter(g=>g.status!=="Removed").map(g=>g.name)}
+async function loadGL(){try{let d=await api({action:"gls"});
+ if(d&&Array.isArray(d.gls)&&!d.gls.length&&(window.FHK_GLS||[]).length)d=await api({action:"gl",op:"seed",names:JSON.stringify(window.FHK_GLS)});
+ setGL(d)}catch(e){}}
 const CPN=16;   /* office checkpoints per trip (keep in step with the GL checklist) */
 let TOTAL=83;   /* checklist items per trip = max points; updated from live data */
 const $=id=>document.getElementById(id);
@@ -276,17 +293,17 @@ $("gform").addEventListener("submit",async e=>{e.preventDefault();PIN=$("pin").v
 $("lock").addEventListener("click",()=>{try{localStorage.removeItem(KP)}catch(e){}PIN="";clearInterval(timer);$("app").hidden=true;$("acts").hidden=true;$("gate").hidden=false;$("pin").value="";closeDr()});
 $("refresh").addEventListener("click",()=>load(true));
 
-function show(d){$("gate").hidden=true;$("app").hidden=false;$("acts").hidden=false;draw(d);clearInterval(timer);timer=setInterval(load,60000)}
-async function load(manual){try{$("upd").textContent="Updating…";const d=await api({action:"dash"});if(d.error){if(d.error==="pin")$("lock").click();return}draw(d);if(manual)toast("Dashboard updated")}catch(e){$("upd").textContent="Offline — will retry";}}
+async function show(d){await loadGL();$("gate").hidden=true;$("app").hidden=false;$("acts").hidden=false;draw(d);clearInterval(timer);timer=setInterval(load,60000)}
+async function load(manual){try{$("upd").textContent="Updating…";await loadGL();const d=await api({action:"dash"});if(d.error){if(d.error==="pin")$("lock").click();return}draw(d);if(manual)toast("Dashboard updated")}catch(e){$("upd").textContent="Offline — will retry";}}
 
 /* ---------- model ---------- */
 function model(d){
  const t=today();
  const trips=d.trips.map(x=>{const s=pd(x.date);const n=+x.days||3;const e=s?addD(s,n-1):null;
   const state=!s?"nodate":e<t?"done":s<=t?"on":"up";return Object.assign({},x,{start:s,end:e,state})});
- const sched=SCH.map(r=>{const s=pd(r[0]),e=addD(s,r[3]-1);const names=String(r[5]).split(/\s+or\s+/i).map(v=>v.trim().toLowerCase());
+ const sched=SCH.map(r=>{const s=pd(r[0]),e=addD(s,r[3]-1);const names=rn(r[5]).split(/\s+or\s+/i).map(v=>v.trim().toLowerCase());
   const trip=trips.find(x=>x.start&&+x.start===+s&&names.includes(String(x.gl).trim().toLowerCase()));
-  return{s,e,day:r[1],hijri:r[2],nd:r[3],bus:r[4],gl:r[5],trip,state:e<t?"done":s<=t?"on":"up"}});
+  return{s,e,day:r[1],hijri:r[2],nd:r[3],bus:r[4],gl:rn(r[5]),trip,state:e<t?"done":s<=t?"on":"up"}});
  return{t,trips,sched};
 }
 
@@ -344,6 +361,7 @@ function drawLB(){if(!DATA)return;const M=model(DATA),t=M.t,f=$("lbF").value;
  $("lbBody").innerHTML=L.map(x=>{const tot=x.total||TOTAL,pc=Math.round(x.vp/tot*100);return `<tr class="click" data-trip="${esc(x.id)}"><td class="k" data-l="Rank"><span class="rank ${x.rank<=3?"r"+x.rank:""}">${x.rank}</span></td><td data-l="GL">${esc(x.gl)} ${x.state==="on"?'<span class="tag on" style="margin-left:6px">On tour</span>':""}</td><td data-l="Trip">${esc(x.tour||"Tour")}<br><span style="color:var(--mute);font-size:13px">${fd(x.start)}</span></td><td data-l="Verified points"><div class="mini">${bar(pc)}<span class="pts">${x.vp} <small>/ ${tot}</small></span></div></td><td class="num" data-l="Pending">${x.pend?`<span class="pend">${x.pend}</span>`:"0"}</td><td class="num r" data-l="Completion"><b>${pc}%</b></td></tr>`}).join("")||'<tr><td colspan="6" class="empty">No trips to rank yet.</td></tr>'}
 $("lbF").addEventListener("change",drawLB);
 
+const isRemoved=n=>GLL.some(g=>g.name===n&&g.status==="Removed");
 function glStats(){const M=model(DATA);const names=new Set([...GLS,...M.trips.map(x=>x.gl).filter(Boolean)]);
  return[...names].map(n=>{const tr=M.trips.filter(x=>x.gl===n);const fin=tr.filter(x=>x.state==="done");const base=fin.length?fin:tr;
   const sc=M.sched.filter(r=>String(r.gl).toLowerCase().split(/\s+or\s+/).includes(n.toLowerCase())).length;
@@ -352,12 +370,12 @@ function glStats(){const M=model(DATA);const names=new Set([...GLS,...M.trips.ma
 function drawGL(){if(!DATA)return;const q=$("q").value.trim().toLowerCase(),so=$("sort").value;
  let L=glStats().filter(g=>!q||g.n.toLowerCase().includes(q));
  L.sort(so==="name"?(a,b)=>a.n.localeCompare(b.n):so==="avg"?(a,b)=>(b.avg??-1)-(a.avg??-1):so==="last"?(a,b)=>(b.last||0)-(a.last||0):(a,b)=>b.trips-a.trips||a.n.localeCompare(b.n));
- $("glBody").innerHTML=L.map(g=>`<tr class="click" data-gl="${esc(g.n)}"><td class="k" data-l="GL">${esc(g.n)} ${g.live?'<span class="tag on" style="margin-left:6px">On tour</span>':""}</td><td class="num" data-l="Trips tracked">${g.trips}</td><td class="num" data-l="Scheduled">${g.sc}</td><td data-l="Avg checklist">${g.avg==null?"—":`<div class="mini">${bar(g.avg)}<b>${g.avg}%</b></div>`}</td><td class="num" data-l="Avg checkpoints">${g.cp==null?"—":g.cp+" / "+CPN}</td><td class="num" data-l="Reports">${g.fin?g.rep+" / "+g.fin:"—"}</td><td class="num" data-l="Verified pts">${g.vp}</td><td class="nw" data-l="Last trip">${g.last?fd(g.last):"—"}</td></tr>`).join("")||'<tr><td colspan="8" class="empty">No GL matches.</td></tr>'}
+ $("glBody").innerHTML=L.map(g=>`<tr class="click" data-gl="${esc(g.n)}"><td class="k" data-l="GL">${esc(g.n)} ${g.live?'<span class="tag on" style="margin-left:6px">On tour</span>':""}${isRemoved(g.n)?'<span class="tag" style="margin-left:6px">Removed</span>':""}</td><td class="num" data-l="Trips tracked">${g.trips}</td><td class="num" data-l="Scheduled">${g.sc}</td><td data-l="Avg checklist">${g.avg==null?"—":`<div class="mini">${bar(g.avg)}<b>${g.avg}%</b></div>`}</td><td class="num" data-l="Avg checkpoints">${g.cp==null?"—":g.cp+" / "+CPN}</td><td class="num" data-l="Reports">${g.fin?g.rep+" / "+g.fin:"—"}</td><td class="num" data-l="Verified pts">${g.vp}</td><td class="nw" data-l="Last trip">${g.last?fd(g.last):"—"}</td></tr>`).join("")||'<tr><td colspan="8" class="empty">No GL matches.</td></tr>'}
 $("q").addEventListener("input",drawGL);$("sort").addEventListener("change",drawGL);
 
 /* ---------- drawer ---------- */
 const dr=$("dr");
-function openDr(title,sub,html){$("drT").textContent=title;$("drS").textContent=sub;$("drB").innerHTML=html;dr.classList.add("open");dr.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";$("drX").focus()}
+function openDr(title,sub,html){$("drB").style.opacity="";$("drT").textContent=title;$("drS").textContent=sub;$("drB").innerHTML=html;dr.classList.add("open");dr.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";$("drX").focus()}
 function closeDr(){dr.classList.remove("open");dr.setAttribute("aria-hidden","true");document.body.style.overflow="";openTrip=null}
 $("drX").addEventListener("click",closeDr);$("drbg").addEventListener("click",closeDr);addEventListener("keydown",e=>{if(e.key==="Escape"&&dr.classList.contains("open"))closeDr()});
 
@@ -382,6 +400,33 @@ function drawItems(items){const f=$("onlyNot")?$("onlyNot").value:"all";if(!item
  const groups=[];items.forEach(i=>{let g=groups.find(x=>x.s===i.section);if(!g)groups.push(g={s:i.section,l:[]});g.l.push(i)});
  $("items").innerHTML=groups.map(g=>{const v=g.l.filter(i=>stOf(i)==="ok").length,d=g.l.filter(i=>i.done).length;const L=f==="all"?g.l:g.l.filter(i=>stOf(i)===f);if(!L.length)return"";
   return `<div class="card grp"><h4><span>${esc(g.s)}</span><span title="Ticked by GL · Verified by Admin">GL ${d} · ✓ ${v} / ${g.l.length}</span></h4>${L.map(i=>{const st=stOf(i);return `<div class="it ${st}"><span class="txt">${esc(i.item)}${i.done&&i.at?`<small>${esc(i.at)}</small>`:""}</span><span class="bx ${i.done?"y":""}" title="Ticked by Group Leader"><em>GL</em>${i.done?"✓":""}</span><span class="bx ${i.verified&&i.done?"y":i.verified?"w":""}" title="Verified by Admin"><em>Admin</em>${i.verified?"✓":""}</span><span class="stt">${st==="ok"?"Verified":st==="pend"?"Pending":"Not started"}</span></div>`}).join("")}</div>`}).join("")||'<div class="card empty">No checkpoints in this view.</div>'}
+
+/* ---------- Manage GLs ---------- */
+function openManage(msg){openTrip=null;const M=DATA?model(DATA):{trips:[]};
+ const cnt=n=>M.trips.filter(x=>x.gl===n).length;
+ const act=GLL.filter(g=>g.status!=="Removed").sort((a,b)=>a.name.localeCompare(b.name)),rem=GLL.filter(g=>g.status==="Removed").sort((a,b)=>a.name.localeCompare(b.name));
+ const row=g=>`<div class="card mg" data-n="${esc(g.name)}"><div class="mgv"><div class="mgt"><b>${esc(g.name)}</b><small>${cnt(g.name)} trip${cnt(g.name)===1?"":"s"} tracked${g.previous?" · formerly "+esc(g.previous):""}</small></div>
+  <span class="mgb">${g.status==="Removed"?`<button class="btn o sm" data-op="restore">Restore</button>`:`<button class="btn o sm" data-op="edit">Edit</button><button class="btn o sm del" data-op="ask-remove">Remove</button>`}</span></div></div>`;
+ openDr("Manage Group Leaders",`${act.length} active · ${rem.length} removed`,`
+  ${msg?`<div class="card mgmsg">${esc(msg)}</div>`:""}
+  <form class="card mgadd" id="addF"><label for="addN"><b>Add a Group Leader</b></label><div class="mgr"><input id="addN" placeholder="e.g. Yusuf Bhai Example" autocomplete="off" required><button class="btn" type="submit">Add</button></div><small>New names appear in the GL checklist dropdown straight away.</small></form>
+  <div><div class="eye">Active (${act.length})</div>${act.map(row).join("")||'<div class="card empty">No active GLs.</div>'}</div>
+  ${rem.length?`<div><div class="eye">Removed (${rem.length})</div>${rem.map(row).join("")}</div>`:""}
+  <p class="sub" style="margin:0">Edit renames the GL everywhere: checklist dropdown, schedule, dashboard, leaderboard and their past records and tabs in the sheet. Remove hides the GL from the checklist dropdown; past trips and scores are kept.</p>`);
+ $("addF").addEventListener("submit",e=>{e.preventDefault();const v=$("addN").value.trim();if(v)glOp({op:"add",name:v},`${v} added`)})}
+async function glOp(q,okMsg){$("drB").style.opacity=".6";try{const d=await api(Object.assign({action:"gl"},q));
+ if(d.error){const m={exists:"That name already exists.",notfound:"That GL was not found — refresh and try again.",name:"Please enter a name.",pin:"Your PIN expired. Please unlock again."};toast(m[d.error]||"Could not save. Try again.");$("drB").style.opacity="";return}
+ setGL(d);toast(okMsg);await load();openManage()}catch(e){toast("Could not reach the office sheet. Try again.");$("drB").style.opacity=""}}
+$("manageBtn").addEventListener("click",()=>openManage());
+$("drB").addEventListener("click",e=>{const b=e.target.closest("[data-op]");if(!b)return;const card=b.closest(".mg");const n=card.dataset.n;const op=b.dataset.op;const v=card.querySelector(".mgv");
+ if(op==="edit"){v.innerHTML=`<div class="mgr" style="flex:1"><input class="mgi" value="${esc(n)}" aria-label="New name for ${esc(n)}"><button class="btn sm" data-op="ask-rename">Save</button><button class="btn o sm" data-op="cancel">Cancel</button></div>`;card.querySelector(".mgi").focus();return}
+ if(op==="cancel"){openManage();return}
+ if(op==="ask-rename"){const nn=card.querySelector(".mgi").value.trim();if(!nn||nn===n){openManage();return}card.dataset.nn=nn;
+  v.innerHTML=`<div class="mgt"><b>Rename “${esc(n)}” to “${esc(nn)}”?</b><small>Updates the dropdown, schedule, dashboard, leaderboard, and their trips, tabs and records in the sheet. Phones using the old name switch automatically.</small></div><button class="btn sm" data-op="rename">Rename</button><button class="btn o sm" data-op="cancel">Cancel</button>`;return}
+ if(op==="rename"){glOp({op:"rename",name:n,newName:card.dataset.nn},"Renamed to "+card.dataset.nn);return}
+ if(op==="ask-remove"){v.innerHTML=`<div class="mgt"><b>Remove ${esc(n)}?</b><small>They disappear from the GL checklist dropdown. Their past trips, tabs and scores stay. You can restore them later.</small></div><button class="btn sm danger" data-op="remove">Remove</button><button class="btn o sm" data-op="cancel">Cancel</button>`;return}
+ if(op==="remove"){glOp({op:"remove",name:n},n+" removed");return}
+ if(op==="restore"){glOp({op:"restore",name:n},n+" restored")}});
 
 document.addEventListener("click",e=>{const t=e.target.closest("[data-trip]");if(t){openTripDr(t.dataset.trip);return}const g=e.target.closest("[data-gl]");if(g)openGL(g.dataset.gl)});
 

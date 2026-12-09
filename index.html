@@ -350,7 +350,10 @@ const S=[
 /* ===== FHK Office Google Sheet =====
    Paste the Apps Script Web App URL between the quotes (see SETUP.md). */
 const ENDPOINT="https://script.google.com/macros/s/AKfycbxrf0DvNQEJsymys1JFg26nIgocuTN0DrtFMAO0XAcfAerRBRAIWv8kigxf5aGXgaeeow/exec";
-const GLS=window.FHK_GLS||[];
+/* GL names: live list from the office sheet (managed in the dashboard); schedule.js is the offline fallback */
+let GLS=window.FHK_GLS||[],REN={};
+try{const c=JSON.parse(localStorage.getItem("fhk-gls")||"null");if(c&&Array.isArray(c.gls)&&c.gls.length){GLS=c.gls;REN=c.renames||{}}}catch(e){}
+const rn=v=>String(v||"").split(/\s+or\s+/i).map(x=>REN[x.trim()]||x.trim()).join(" or ");
 const K="fhk-gl-v1";let st={};try{st=JSON.parse(localStorage.getItem(K))||{}}catch(e){}
 st.c=st.c||{};
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
@@ -400,9 +403,17 @@ document.getElementById("secs").addEventListener("change",e=>{
  send("tick",{section:secTitle(b.id),item:label(b.id),status:b.checked?"Done":"Unticked"});
 });
 const tg=document.getElementById("tgl"),tgo=document.getElementById("tglOther"),tdy=document.getElementById("tdays");
-tg.innerHTML+=GLS.map(n=>`<option>${esc(n)}</option>`).join("")+`<option value="__other">Other (type name)</option>`;
+function buildGL(){const list=[...GLS].sort((a,b)=>a.localeCompare(b));
+ const keep=st.gl&&st.gl!=="__other"&&!list.includes(st.gl)?[st.gl]:[];   /* a GL removed mid-trip keeps their own name selected */
+ tg.innerHTML=`<option value="">Select your name…</option>`+list.concat(keep).map(n=>`<option>${esc(n)}</option>`).join("")+`<option value="__other">Other (type name)</option>`;tg.value=st.gl||""}
+buildGL();
 function fillTrip(){tg.value=st.gl||"";tgo.hidden=st.gl!=="__other";tgo.value=st.glOther||"";tn.value=st.name||"";tdy.value=st.days||"";td.value=st.date||""}
 fillTrip();
+async function loadGL(){if(!ENDPOINT)return;try{const r=await fetch(ENDPOINT+"?action=gls");const d=await r.json();if(!d||!Array.isArray(d.gls)||!d.gls.length)return;
+ GLS=d.gls.filter(g=>g.status!=="Removed").map(g=>g.name);REN=d.renames||{};
+ try{localStorage.setItem("fhk-gls",JSON.stringify({gls:GLS,renames:REN}))}catch(e){}
+ if(st.gl&&REN[st.gl]){st.gl=REN[st.gl];save()}
+ buildGL();fillTrip();renderSch()}catch(e){}}
 const glName=()=>st.gl==="__other"?(st.glOther||"").trim():(st.gl||"");
 const newId=()=>"T"+Date.now().toString(36).toUpperCase()+Math.random().toString(36).slice(2,5).toUpperCase();
 if(!st.tid){st.tid=newId();save()}
@@ -483,12 +494,13 @@ function renderSch(){
   const past=end<t,on=d<=t&&end>=t;if(!past)up++;
   const dd=Math.round((d-t)/864e5);
   const lbl=`${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`;
-  const hay=(r[5]+" "+lbl+" "+r[2]+" "+r[1]).toLowerCase();
+  const glN=rn(r[5]);
+  const hay=(glN+" "+lbl+" "+r[2]+" "+r[1]).toLowerCase();
   if(q&&!hay.includes(q))return"";if(past&&!showPast&&!q)return"";
   shown++;
   const tag=past?'<span class="tag">Completed</span>':on?'<span class="tag on">On tour</span>':i===nextIdx?`<span class="tag next">Next · ${dd===0?"today":dd===1?"tomorrow":"in "+dd+" days"}</span>`:`<span class="tag up">In ${dd} days</span>`;
   const name=`KUN ${d.getDate()} ${MON[d.getMonth()].toUpperCase()} ${d.getFullYear()} (${r[3]}D) ${r[4]}`;
-  return `<tr class="${past?"past":""} ${i===nextIdx&&!on?"nx":""}"><td class="no">${i+1}</td><td class="dt"><b>${esc(lbl)}</b><small>${esc(r[1])}</small></td><td class="hj">${esc(r[2])}</td><td class="dd"><span class="dz d${r[3]}">${r[3]} days</span></td><td class="bs">${esc(r[4])}</td><td class="nm">${esc(r[5])}</td><td class="meta">${esc(r[2])} · ${r[3]} days · Bus ${esc(r[4])}</td><td class="st">${tag}</td><td class="ac">${past?"":`<button class="mine" data-n="${esc(name)}" data-d="${r[0]}" data-days="${r[3]}" data-gl="${esc(r[5])}">Set as my trip</button>`}</td></tr>`}).join("");
+  return `<tr class="${past?"past":""} ${i===nextIdx&&!on?"nx":""}"><td class="no">${i+1}</td><td class="dt"><b>${esc(lbl)}</b><small>${esc(r[1])}</small></td><td class="hj">${esc(r[2])}</td><td class="dd"><span class="dz d${r[3]}">${r[3]} days</span></td><td class="bs">${esc(r[4])}</td><td class="nm">${esc(glN)}</td><td class="meta">${esc(r[2])} · ${r[3]} days · Bus ${esc(r[4])}</td><td class="st">${tag}</td><td class="ac">${past?"":`<button class="mine" data-n="${esc(name)}" data-d="${r[0]}" data-days="${r[3]}" data-gl="${esc(glN)}">Set as my trip</button>`}</td></tr>`}).join("");
  document.getElementById("schBody").innerHTML=rows;
  document.getElementById("schEmpty").hidden=shown>0;
  document.getElementById("schCount").textContent=up+" upcoming";
@@ -510,6 +522,7 @@ document.getElementById("ryes").addEventListener("click",()=>{rdlg.close();
  toast(ENDPOINT?"Trip report sent to FHK Office — jazakallah":"Report saved — office sheet not connected yet")});
 renderSch();
 render();
+loadGL();
 /* Browsers refill form fields from their own memory after a reload or Back,
    which can hide saved ticks. Re-apply what this phone has saved once the page is shown. */
 addEventListener("pageshow",()=>{try{const v=JSON.parse(localStorage.getItem(K));if(v&&v.c)st=v}catch(e){}fillTrip();render()});
