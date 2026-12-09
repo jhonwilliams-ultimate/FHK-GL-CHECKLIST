@@ -13,7 +13,10 @@
  *
  * GL list: managed from the dashboard (add / rename / remove). Feeds the GL checklist dropdown.
  *
+ * Schedule: managed from the dashboard (add / edit / delete tours). Feeds the schedule on both pages.
+ *
  * Tabs:
+ *   Schedule       tour dates with the allocated GL, bus and tour name
  *   GL list        Group Leaders (Active / Removed) and their previous names
  *   Leaderboard    every trip ranked by verified points (live formulas)
  *   Trips          one row per GL trip (overview, with a link to the GL's own tab)
@@ -32,7 +35,8 @@ const book_ = () => SpreadsheetApp.openById(SHEET_ID);
 const GREEN = '#123526', GOLD = '#b8892f';
 const DONE_BG = '#d7f0df', DONE_INK = '#14532d', TODO_BG = '#f1f1ef', TODO_INK = '#8d8d8a';
 const PEND_BG = '#fde9c8', PEND_INK = '#8a4b12';
-const MAIN = ['Leaderboard', 'Trips', 'Activity log', 'Trip reports', 'GL list'];
+const MAIN = ['Leaderboard', 'Trips', 'Activity log', 'Trip reports', 'GL list', 'Schedule'];
+const SCHED_TAB = 'Schedule';
 const GL_TAB = 'GL list';
 const ADMIN_HEAD = 'Verified by Admin';
 const FIRST_ITEM_ROW = 7;
@@ -45,6 +49,7 @@ const HEAD = {
   'Leaderboard': ['Rank', 'GL name', 'Tour name', 'Travel date', 'Verified points', 'Pending verification',
                   'Completion % (verified)', 'Trip ID'],
   'GL list': ['GL name', 'Status', 'Previous names', 'Updated'],
+  'Schedule': ['ID', 'Travel date', 'Hijri date', 'Tour days', 'Bus', 'GL', 'Tour', 'Updated'],
   'Activity log': ['Received (Kuwait time)', 'GL name', 'Tour name', 'Departure date', 'Tour days',
                    'Section', 'Item', 'Status', 'Phone time', '% complete', 'Trip ID'],
   'Trip reports': ['Received (Kuwait time)', 'GL name', 'Tour name', 'Departure date', 'Tour days',
@@ -85,12 +90,14 @@ function doGet(e) {
   const p = (e && e.parameter) || {};
   if (!p.action) return ContentService.createTextOutput('FHK GL checklist endpoint is running.');
   if (p.action === 'gls') return json_(glPublic_(book_()));   // names only, used by the GL checklist dropdown
+  if (p.action === 'sched') return json_(schedPublic_(book_())); // tour schedule, shown on the GL checklist site
   const pin = PropertiesService.getScriptProperties().getProperty('DASH_PIN');
   if (!pin || String(p.pin || '') !== pin) { Utilities.sleep(800); return json_({ error: 'pin' }); }
   const ss = book_();
   if (p.action === 'dash') return json_(dash_(ss));
   if (p.action === 'trip') return json_(tripDetail_(ss, String(p.id || '')));
   if (p.action === 'gl') return json_(glAdmin_(ss, p));
+  if (p.action === 'schedEdit') return json_(schedAdmin_(ss, p));
   return json_({ error: 'action' });
 }
 
@@ -219,6 +226,11 @@ function glAdmin_(ss, p) {
   }
 }
 function renameEverywhere_(ss, oldName, nn) {
+  const sc = sheet_(ss, SCHED_TAB);
+  if (sc.getLastRow() > 1) {
+    const g = sc.getRange(2, 6, sc.getLastRow() - 1, 1);
+    g.setValues(g.getValues().map(r => [String(r[0]).split(/\s+or\s+/i).map(x => x.trim() === oldName ? nn : x.trim()).join(' or ')]));
+  }
   ['Activity log', 'Trip reports'].forEach(n => {
     const s = sheet_(ss, n);
     if (s.getLastRow() > 1) s.getRange(2, 2, s.getLastRow() - 1, 1).createTextFinder(oldName).matchEntireCell(true).replaceAllWith(nn);
@@ -237,6 +249,54 @@ function renameEverywhere_(ss, oldName, nn) {
     const t = String(tab.getRange('A1').getValue());
     if (t.indexOf(oldName) === 0) tab.getRange('A1').setValue(nn + t.slice(oldName.length));
     tr.getRange(r, 15).setFormula('=HYPERLINK("#gid=' + tab.getSheetId() + '","' + tab.getName().replace(/"/g, "'") + '")');
+  }
+}
+
+/* ---------- Tour schedule (managed from the dashboard) ----------
+   Tab "Schedule": ID · Travel date (yyyy-mm-dd) · Hijri date · Tour days · Bus · GL (one name, or "A or B") · Tour · Updated */
+function schedRows_(ss) {
+  const sh = sheet_(ss, SCHED_TAB);
+  sh.getRange('B:B').setNumberFormat('@');
+  const n = sh.getLastRow() - 1;
+  return { sh, rows: n > 0 ? sh.getRange(2, 1, n, 8).getDisplayValues() : [] };
+}
+function schedPublic_(ss) {
+  return { sched: schedRows_(ss).rows.filter(r => r[0] && /^\d{4}-\d{2}-\d{2}$/.test(r[1]))
+    .map(r => ({ id: r[0], date: r[1], hijri: r[2], days: +r[3] || 3, bus: r[4], gl: r[5], tour: r[6] }))
+    .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0) };
+}
+function schedAdmin_(ss, p) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    const { sh, rows } = schedRows_(ss);
+    const op = String(p.op || '');
+    const now = Utilities.formatDate(new Date(), TZ, 'dd-MMM-yyyy HH:mm');
+    const row = x => {
+      const date = String(x.date || '').trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('date');
+      if (!clean_(x.gl)) throw new Error('gl');
+      return [date, clean_(x.hijri), Math.max(1, Math.min(30, parseInt(x.days, 10) || 3)), clean_(x.bus) || 'B-1', clean_(x.gl), clean_(x.tour), now];
+    };
+    const newId = () => 'S' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase();
+    try {
+      if (op === 'seed') {
+        if (!rows.some(r => r[0])) JSON.parse(p.rows || '[]').forEach((x, k) =>
+          sh.appendRow(['S' + (k + 1), ...row({ date: x[0], hijri: x[2], days: x[3], bus: x[4], gl: x[5], tour: x[6] || '' })]));
+      } else if (op === 'add') {
+        sh.appendRow([newId(), ...row(p)]);
+      } else if (op === 'edit' || op === 'delete') {
+        const i = rows.findIndex(r => r[0] === String(p.id || ''));
+        if (i < 0) return { error: 'notfound' };
+        if (op === 'delete') sh.deleteRow(i + 2);
+        else sh.getRange(i + 2, 2, 1, 7).setValues([row(p)]);
+      } else return { error: 'op' };
+    } catch (err) {
+      return { error: String(err.message || err) === 'date' ? 'date' : String(err.message || err) === 'gl' ? 'gl' : 'save' };
+    }
+    return Object.assign({ ok: true }, schedPublic_(ss));
+  } finally {
+    lock.releaseLock();
   }
 }
 

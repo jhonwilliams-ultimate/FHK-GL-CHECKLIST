@@ -18,6 +18,11 @@ Live site: https://jhonwilliams-ultimate.github.io/FHK-GL-CHECKLIST/
 - Rename updates the dropdown, schedule display, dashboard, leaderboard, and the GL's rows in Trips, Activity log, Trip reports and their tab names. Phones still using the old name are moved to the new name automatically.
 - Remove hides the GL from the dropdown; past trips and scores stay. Restore brings them back.
 
+## Editing the tour schedule
+- Dashboard → Schedule check → **Add tour**, or **Edit** on any row: travel date, tour days, Hijri date, bus, Tour (name), GL and an optional alternate GL ("A or B"). Delete is on the edit form.
+- Stored in the sheet's **Schedule** tab. The GL checklist site and the dashboard read it live (schedule.js is only the first seed / offline fallback).
+- Renaming a GL in Manage GLs also updates their name in the Schedule tab.
+
 ## Changing the checklist
 - Edit the items in `index.html`. Item texts must stay unique (ticks are matched by item text).
 - The script keeps the newest checklist it has seen (Script properties → `CHECKLIST`). When a GL phone with the new site sends its first update, every existing GL tab gets the new rows automatically, keeping all GL and Admin ticks. Phones still on an old cached page are mapped onto the new list, so tabs never lose rows.

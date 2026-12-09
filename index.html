@@ -481,7 +481,13 @@ document.getElementById("copyForm").addEventListener("click",async()=>{
  toast(ok?"Copied — paste in the group":"Message selected — press Copy on your phone");
 });
 
-const SCH=window.FHK_SCH||[];
+/* schedule rows [date, day, hijri, days, bus, gl, tour] — live from the office sheet; schedule.js is the offline fallback */
+let SCH=window.FHK_SCH||[];
+try{const c=JSON.parse(localStorage.getItem("fhk-sched")||"null");if(Array.isArray(c)&&c.length)SCH=c}catch(e){}
+const WD=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+async function loadSched(){if(!ENDPOINT)return;try{const d=await (await fetch(ENDPOINT+"?action=sched")).json();if(!d||!Array.isArray(d.sched)||!d.sched.length)return;
+ SCH=d.sched.map(x=>{const [y,m,dd]=x.date.split("-").map(Number);return[x.date,WD[new Date(y,m-1,dd).getDay()],x.hijri,+x.days||3,x.bus,x.gl,x.tour||""]});
+ try{localStorage.setItem("fhk-sched",JSON.stringify(SCH))}catch(e){}renderSch()}catch(e){}}
 const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const pd=v=>{const [y,m,d]=v.split("-").map(Number);return new Date(y,m-1,d)};
 function renderSch(){
@@ -499,8 +505,8 @@ function renderSch(){
   if(q&&!hay.includes(q))return"";if(past&&!showPast&&!q)return"";
   shown++;
   const tag=past?'<span class="tag">Completed</span>':on?'<span class="tag on">On tour</span>':i===nextIdx?`<span class="tag next">Next · ${dd===0?"today":dd===1?"tomorrow":"in "+dd+" days"}</span>`:`<span class="tag up">In ${dd} days</span>`;
-  const name=`KUN ${d.getDate()} ${MON[d.getMonth()].toUpperCase()} ${d.getFullYear()} (${r[3]}D) ${r[4]}`;
-  return `<tr class="${past?"past":""} ${i===nextIdx&&!on?"nx":""}"><td class="no">${i+1}</td><td class="dt"><b>${esc(lbl)}</b><small>${esc(r[1])}</small></td><td class="hj">${esc(r[2])}</td><td class="dd"><span class="dz d${r[3]}">${r[3]} days</span></td><td class="bs">${esc(r[4])}</td><td class="nm">${esc(glN)}</td><td class="meta">${esc(r[2])} · ${r[3]} days · Bus ${esc(r[4])}</td><td class="st">${tag}</td><td class="ac">${past?"":`<button class="mine" data-n="${esc(name)}" data-d="${r[0]}" data-days="${r[3]}" data-gl="${esc(glN)}">Set as my trip</button>`}</td></tr>`}).join("");
+  const name=r[6]?r[6]:`KUN ${d.getDate()} ${MON[d.getMonth()].toUpperCase()} ${d.getFullYear()} (${r[3]}D) ${r[4]}`;
+  return `<tr class="${past?"past":""} ${i===nextIdx&&!on?"nx":""}"><td class="no">${i+1}</td><td class="dt"><b>${esc(lbl)}</b><small>${esc(r[1])}</small></td><td class="hj">${esc(r[2])}${r[6]?`<br><small style="color:var(--mute)">${esc(r[6])}</small>`:""}</td><td class="dd"><span class="dz d${r[3]}">${r[3]} days</span></td><td class="bs">${esc(r[4])}</td><td class="nm">${esc(glN)}</td><td class="meta">${r[6]?esc(r[6])+" · ":""}${esc(r[2])} · ${r[3]} days · Bus ${esc(r[4])}</td><td class="st">${tag}</td><td class="ac">${past?"":`<button class="mine" data-n="${esc(name)}" data-d="${r[0]}" data-days="${r[3]}" data-gl="${esc(glN)}">Set as my trip</button>`}</td></tr>`}).join("");
  document.getElementById("schBody").innerHTML=rows;
  document.getElementById("schEmpty").hidden=shown>0;
  document.getElementById("schCount").textContent=up+" upcoming";
@@ -523,6 +529,7 @@ document.getElementById("ryes").addEventListener("click",()=>{rdlg.close();
 renderSch();
 render();
 loadGL();
+loadSched();
 /* Browsers refill form fields from their own memory after a reload or Back,
    which can hide saved ticks. Re-apply what this phone has saved once the page is shown. */
 addEventListener("pageshow",()=>{try{const v=JSON.parse(localStorage.getItem(K));if(v&&v.c)st=v}catch(e){}fillTrip();render()});

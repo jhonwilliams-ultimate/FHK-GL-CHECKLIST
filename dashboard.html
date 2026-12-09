@@ -190,8 +190,8 @@ main{padding:26px 0 40px}
   </section>
 
   <section class="sec" id="sched">
-    <header><div><div class="eye">Schedule vs checklist</div><h2>Schedule check</h2><p class="sub">Every scheduled tour from the last 2 weeks onward, matched with the GL's checklist.</p></div></header>
-    <div class="card t"><table class="tbl"><thead><tr><th>Travel date</th><th>GL</th><th>Tour</th><th>Bus</th><th>Checklist</th><th>Status</th></tr></thead><tbody id="schedBody"></tbody></table></div>
+    <header><div><div class="eye">Schedule vs checklist</div><h2>Schedule check</h2><p class="sub">Every scheduled tour from the last 2 weeks onward, matched with the GL's checklist. Edit any row, or add a new tour.</p></div><button class="btn" id="addSched">Add tour</button></header>
+    <div class="card t"><div class="tools"><label class="tg" style="min-height:42px"><input type="checkbox" id="schedAll"> Show older tours too</label></div><table class="tbl"><thead><tr><th>Travel date</th><th>GL</th><th>Tour</th><th>Days · Hijri</th><th>Bus</th><th>Checklist</th><th>Status</th><th></th></tr></thead><tbody id="schedBody"></tbody></table></div>
   </section>
 
   <section class="sec" id="gls">
@@ -235,6 +235,14 @@ main{padding:26px 0 40px}
 .trow{padding:12px 14px;display:grid;gap:8px;cursor:pointer;text-align:left;font:inherit;color:inherit;width:100%}
 .trow:hover{border-color:var(--amberl)}
 @media(max-width:520px){.st{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sf{padding:16px;display:grid;gap:12px}
+.sf label{display:grid;gap:5px;font-size:13.5px;color:var(--mute);font-weight:500}
+.sf label small{font-weight:400}
+.sf input,.sf select{height:44px;border:1.5px solid var(--line);border-radius:9px;padding:0 12px;font-size:16px;background:#fff;color:var(--ink);width:100%}
+.sg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.sbtn{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tools .tg{flex:none}.tools .tg input{flex:none;width:18px;height:18px;padding:0;accent-color:var(--g)}
+#sched>header .btn{align-self:center}
 .mg{padding:12px 14px;margin-bottom:8px}
 .mgv{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .mgt{flex:1 1 220px}.mgt b{display:block}.mgt small{color:var(--mute);font-size:13px}
@@ -258,7 +266,14 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:10px 16px 30px
 <script>
 {
 const API="https://script.google.com/macros/s/AKfycbxrf0DvNQEJsymys1JFg26nIgocuTN0DrtFMAO0XAcfAerRBRAIWv8kigxf5aGXgaeeow/exec";
-let GLS=window.FHK_GLS||[];const SCH=window.FHK_SCH||[];
+let GLS=window.FHK_GLS||[];
+/* schedule rows: [date, day, hijri, days, bus, gl, tour, id] — live from the sheet's Schedule tab; schedule.js is the fallback */
+const DAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+let SCH=(window.FHK_SCH||[]).map(r=>[r[0],r[1],r[2],r[3],r[4],r[5],"",""]);
+function setSched(d){if(!d||!Array.isArray(d.sched))return;SCH=d.sched.map(x=>{const t=pd(x.date);return[x.date,t?DAYS[t.getDay()]:"",x.hijri,+x.days||3,x.bus,x.gl,x.tour||"",x.id]})}
+async function loadSched(){try{let d=await api({action:"sched"});
+ if(d&&Array.isArray(d.sched)&&!d.sched.length&&(window.FHK_SCH||[]).length)d=await api({action:"schedEdit",op:"seed",rows:JSON.stringify(window.FHK_SCH)});
+ setSched(d)}catch(e){}}
 let GLL=[],REN={};   /* live GL list from the sheet: [{name,status,previous}], old name -> new name */
 const rn=v=>String(v||"").split(/\s+or\s+/i).map(x=>REN[x.trim()]||x.trim()).join(" or ");
 function setGL(d){if(!d||!Array.isArray(d.gls))return;GLL=d.gls;REN=d.renames||{};GLS=GLL.filter(g=>g.status!=="Removed").map(g=>g.name)}
@@ -293,8 +308,8 @@ $("gform").addEventListener("submit",async e=>{e.preventDefault();PIN=$("pin").v
 $("lock").addEventListener("click",()=>{try{localStorage.removeItem(KP)}catch(e){}PIN="";clearInterval(timer);$("app").hidden=true;$("acts").hidden=true;$("gate").hidden=false;$("pin").value="";closeDr()});
 $("refresh").addEventListener("click",()=>load(true));
 
-async function show(d){await loadGL();$("gate").hidden=true;$("app").hidden=false;$("acts").hidden=false;draw(d);clearInterval(timer);timer=setInterval(load,60000)}
-async function load(manual){try{$("upd").textContent="Updating…";await loadGL();const d=await api({action:"dash"});if(d.error){if(d.error==="pin")$("lock").click();return}draw(d);if(manual)toast("Dashboard updated")}catch(e){$("upd").textContent="Offline — will retry";}}
+async function show(d){await Promise.all([loadGL(),loadSched()]);$("gate").hidden=true;$("app").hidden=false;$("acts").hidden=false;draw(d);clearInterval(timer);timer=setInterval(load,60000)}
+async function load(manual){try{$("upd").textContent="Updating…";await Promise.all([loadGL(),loadSched()]);const d=await api({action:"dash"});if(d.error){if(d.error==="pin")$("lock").click();return}draw(d);if(manual)toast("Dashboard updated")}catch(e){$("upd").textContent="Offline — will retry";}}
 
 /* ---------- model ---------- */
 function model(d){
@@ -303,7 +318,7 @@ function model(d){
   const state=!s?"nodate":e<t?"done":s<=t?"on":"up";return Object.assign({},x,{start:s,end:e,state})});
  const sched=SCH.map(r=>{const s=pd(r[0]),e=addD(s,r[3]-1);const names=rn(r[5]).split(/\s+or\s+/i).map(v=>v.trim().toLowerCase());
   const trip=trips.find(x=>x.start&&+x.start===+s&&names.includes(String(x.gl).trim().toLowerCase()));
-  return{s,e,day:r[1],hijri:r[2],nd:r[3],bus:r[4],gl:rn(r[5]),trip,state:e<t?"done":s<=t?"on":"up"}});
+  return{s,e,day:r[1],hijri:r[2],nd:r[3],bus:r[4],gl:rn(r[5]),tour:r[6]||"",id:r[7]||"",trip,state:e<t?"done":s<=t?"on":"up"}});
  return{t,trips,sched};
 }
 
@@ -343,11 +358,11 @@ function draw(d){DATA=d;const M=model(d),t=M.t;
   <div class="last">Last: <b>${esc(x.lastItem||"—")}</b> · ${esc(ago(x.last))}</div></button>`}).join(""):'<div class="card empty">No GL is on tour today.</div>';
 
  /* schedule */
- const from=addD(t,-14);
+ const from=$("schedAll").checked?new Date(2000,0,1):addD(t,-14);
  $("schedBody").innerHTML=M.sched.filter(r=>r.e>=from).map(r=>{const x=r.trip;const dd=days(t,r.s);
   const tag=r.state==="up"?`<span class="tag up">In ${dd} day${dd===1?"":"s"}</span>`:r.state==="on"?'<span class="tag on">On tour</span>':'<span class="tag">Completed</span>';
   const ck=x?`<div class="mini">${bar(x.pct)}<b>${x.pct}%</b></div>`:(r.state==="up"?'<span class="tag">Not yet</span>':'<span class="tag bad">Not started</span>');
-  return `<tr class="${x?"click":""}" ${x?`data-trip="${esc(x.id)}"`:""}><td class="k nw" data-l="Date">${fd(r.s)} <span style="color:var(--mute);font-size:13px">${esc(r.day)}</span></td><td data-l="GL">${esc(r.gl)}</td><td class="nw" data-l="Tour">${r.nd} days · ${esc(r.hijri)}</td><td data-l="Bus">${esc(r.bus)}</td><td data-l="Checklist">${ck}</td><td class="r">${tag}</td></tr>`}).join("")||'<tr><td colspan="6" class="empty">No scheduled tours in this period.</td></tr>';
+  return `<tr class="${x?"click":""}" ${x?`data-trip="${esc(x.id)}"`:""}><td class="k nw" data-l="Date">${fd(r.s)} <span style="color:var(--mute);font-size:13px">${esc(r.day)}</span></td><td data-l="GL">${esc(r.gl)}</td><td data-l="Tour">${r.tour?esc(r.tour):'<span style="color:var(--mute)">—</span>'}</td><td class="nw" data-l="Days · Hijri">${r.nd} days · ${esc(r.hijri)}</td><td data-l="Bus">${esc(r.bus)}</td><td data-l="Checklist">${ck}</td><td class="r">${tag}</td><td data-l="">${r.id?`<button class="btn o sm" data-sedit="${esc(r.id)}">Edit</button>`:""}</td></tr>`}).join("")||'<tr><td colspan="8" class="empty">No scheduled tours in this period.</td></tr>';
 
  drawLB();
  drawGL();
@@ -401,6 +416,40 @@ function drawItems(items){const f=$("onlyNot")?$("onlyNot").value:"all";if(!item
  $("items").innerHTML=groups.map(g=>{const v=g.l.filter(i=>stOf(i)==="ok").length,d=g.l.filter(i=>i.done).length;const L=f==="all"?g.l:g.l.filter(i=>stOf(i)===f);if(!L.length)return"";
   return `<div class="card grp"><h4><span>${esc(g.s)}</span><span title="Ticked by GL · Verified by Admin">GL ${d} · ✓ ${v} / ${g.l.length}</span></h4>${L.map(i=>{const st=stOf(i);return `<div class="it ${st}"><span class="txt">${esc(i.item)}${i.done&&i.at?`<small>${esc(i.at)}</small>`:""}</span><span class="bx ${i.done?"y":""}" title="Ticked by Group Leader"><em>GL</em>${i.done?"✓":""}</span><span class="bx ${i.verified&&i.done?"y":i.verified?"w":""}" title="Verified by Admin"><em>Admin</em>${i.verified?"✓":""}</span><span class="stt">${st==="ok"?"Verified":st==="pend"?"Pending":"Not started"}</span></div>`}).join("")}</div>`}).join("")||'<div class="card empty">No checkpoints in this view.</div>'}
 
+/* ---------- Edit schedule ---------- */
+function glOptions(sel,allowEmpty){const names=[...new Set([...GLS,...(sel&&!GLS.includes(sel)?[sel]:[])])].sort((a,b)=>a.localeCompare(b));
+ return (allowEmpty?'<option value="">— none —</option>':'<option value="">Select GL…</option>')+names.map(n=>`<option ${n===sel?"selected":""}>${esc(n)}</option>`).join("")}
+function openSched(id){openTrip=null;const r=id?SCH.find(x=>x[7]===id):null;
+ const gl=r?rn(r[5]).split(/\s+or\s+/i).map(x=>x.trim()):["",""];
+ openDr(r?"Edit tour":"Add tour",r?`${fd(pd(r[0]))} · ${rn(r[5])}`:"New tour on the schedule",`
+  <form class="card sf" id="sForm">
+   <div class="sg"><label>Travel date<input type="date" id="sDate" required value="${r?esc(r[0]):""}"></label>
+   <label>Tour days<input type="number" id="sDays" min="1" max="30" required value="${r?r[3]:3}"></label></div>
+   <div class="sg"><label>Hijri date<input id="sHijri" placeholder="e.g. 16 Rajab" value="${r?esc(r[2]):""}"></label>
+   <label>Bus<input id="sBus" placeholder="B-1" value="${r?esc(r[4]):"B-1"}"></label></div>
+   <label>Tour <small>(optional — fill later)</small><input id="sTour" placeholder="e.g. KUN 24 DEC 2026 (5D)" value="${r?esc(r[6]):""}"></label>
+   <label>Group Leader<select id="sGl1" required>${glOptions(gl[0],false)}</select></label>
+   <label>Alternate GL <small>(optional, shown as “A or B”)</small><select id="sGl2">${glOptions(gl[1]||"",true)}</select></label>
+   <div class="sbtn"><button class="btn" type="submit">${r?"Save changes":"Add tour"}</button><button class="btn o" type="button" data-sop="cancel">Cancel</button>${r?`<button class="btn o del" type="button" data-sop="ask-del" style="margin-left:auto">Delete tour</button>`:""}</div>
+   <div id="sConfirm"></div>
+  </form>
+  <p class="sub" style="margin:0">Changes show on the GL checklist site's schedule and on this dashboard. New GLs are added in Manage GLs first.</p>`);
+ $("sDate").addEventListener("change",()=>{});
+ $("sForm").addEventListener("submit",async e=>{e.preventDefault();
+  const g1=$("sGl1").value,g2=$("sGl2").value;if(!g1){toast("Please choose a Group Leader");return}
+  const q={action:"schedEdit",op:r?"edit":"add",date:$("sDate").value,days:$("sDays").value,hijri:$("sHijri").value.trim(),bus:$("sBus").value.trim(),tour:$("sTour").value.trim(),gl:g2&&g2!==g1?g1+" or "+g2:g1};
+  if(r)q.id=r[7];await schedOp(q,r?"Tour updated":"Tour added")});
+ $("sForm").addEventListener("click",e=>{const b=e.target.closest("[data-sop]");if(!b)return;const op=b.dataset.sop;
+  if(op==="cancel")closeDr();
+  if(op==="ask-del")$("sConfirm").innerHTML=`<div class="card mgmsg" style="background:#fbe4df;border-color:#e8b4a8"><b>Delete this tour from the schedule?</b><br><small>Any checklist the GL already started stays in the sheet.</small><div class="sbtn" style="margin-top:8px"><button class="btn danger sm" type="button" data-sop="del">Delete</button><button class="btn o sm" type="button" data-sop="cancel-del">Keep</button></div></div>`;
+  if(op==="cancel-del")$("sConfirm").innerHTML="";
+  if(op==="del")schedOp({action:"schedEdit",op:"delete",id:r[7]},"Tour deleted")})}
+async function schedOp(q,okMsg){$("drB").style.opacity=".6";try{const d=await api(q);
+ if(d.error){const m={date:"Please enter a valid travel date.",gl:"Please choose a Group Leader.",notfound:"That tour was not found — refresh and try again.",pin:"Your PIN expired. Please unlock again."};toast(m[d.error]||"Could not save. Try again.");$("drB").style.opacity="";return}
+ setSched(d);toast(okMsg);closeDr();await load()}catch(e){toast("Could not reach the office sheet. Try again.");$("drB").style.opacity=""}}
+$("addSched").addEventListener("click",()=>openSched());
+$("schedAll").addEventListener("change",()=>DATA&&draw(DATA));
+
 /* ---------- Manage GLs ---------- */
 function openManage(msg){openTrip=null;const M=DATA?model(DATA):{trips:[]};
  const cnt=n=>M.trips.filter(x=>x.gl===n).length;
@@ -428,7 +477,7 @@ $("drB").addEventListener("click",e=>{const b=e.target.closest("[data-op]");if(!
  if(op==="remove"){glOp({op:"remove",name:n},n+" removed");return}
  if(op==="restore"){glOp({op:"restore",name:n},n+" restored")}});
 
-document.addEventListener("click",e=>{const t=e.target.closest("[data-trip]");if(t){openTripDr(t.dataset.trip);return}const g=e.target.closest("[data-gl]");if(g)openGL(g.dataset.gl)});
+document.addEventListener("click",e=>{const se=e.target.closest("[data-sedit]");if(se){openSched(se.dataset.sedit);return}const t=e.target.closest("[data-trip]");if(t){openTripDr(t.dataset.trip);return}const g=e.target.closest("[data-gl]");if(g)openGL(g.dataset.gl)});
 
 /* auto-open if PIN remembered */
 if(PIN){$("pin").value=PIN;$("gform").requestSubmit()}
