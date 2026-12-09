@@ -260,6 +260,8 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
 .sc tr:last-child td{border-bottom:0}
 .sc .dt b{display:block;white-space:nowrap}.sc .dt small{color:var(--mute);font-size:13px;white-space:nowrap}
 .sc .hj{color:var(--gold2);white-space:nowrap}
+.sc .dh{white-space:nowrap}.sc .tr .none{color:var(--mute)}
+.sync2{font-size:12.5px;color:var(--mute);display:flex;align-items:center;gap:6px}.sync2 i{width:8px;height:8px;border-radius:50%;background:#2e9a5e}
 .sc .nm{font-weight:600}
 .dz{display:inline-block;font-size:12.5px;font-weight:600;padding:3px 9px;border-radius:99px;white-space:nowrap;background:var(--soft)}
 .dz.d5{background:var(--amber);border:1px solid var(--amberl);color:light-dark(#8a4b12,#f0b27a)}
@@ -270,17 +272,17 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
 .sc tr.nx td:first-child{box-shadow:inset 4px 0 0 var(--gold)}
 .mine{border:0;background:none;color:var(--g2);font-weight:600;font-size:13.5px;cursor:pointer;min-height:36px;padding:0 4px;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
 .empty{padding:22px;text-align:center;color:var(--mute)}
-@media(max-width:760px){.sc thead{display:none}.sc tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 12px;padding:14px 16px;border-bottom:1px solid var(--line)}.sc td{border:0;padding:0}.sc .no{grid-row:1/3;align-self:center;font-weight:700;color:var(--gold2);font-size:18px;width:28px}.sc .nm{grid-column:2/4;order:-1;font-size:16px}.sc .dt{grid-column:2}.sc .st{grid-column:3;grid-row:2;text-align:right}.sc .hj,.sc .dd,.sc .bs{display:none}.sc .meta{display:block!important;grid-column:2/4;color:var(--mute);font-size:13.5px}.sc .ac{grid-column:2/4}.sc tr.nx td:first-child{box-shadow:none}.sc tr.nx{box-shadow:inset 4px 0 0 var(--gold)}.sc .dt b{display:inline}.sc .dt small{margin-left:6px}}
+@media(max-width:760px){.sc thead{display:none}.sc tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 12px;padding:14px 16px;border-bottom:1px solid var(--line)}.sc td{border:0;padding:0}.sc .no{grid-row:1/3;align-self:center;font-weight:700;color:var(--gold2);font-size:18px;width:28px}.sc .nm{grid-column:2/4;order:-1;font-size:16px}.sc .dt{grid-column:2}.sc .st{grid-column:3;grid-row:2;text-align:right}.sc .tr,.sc .dh,.sc .bs{display:none}.sc .meta{display:block!important;grid-column:2/4;color:var(--mute);font-size:13.5px}.sc .ac{grid-column:2/4}.sc tr.nx td:first-child{box-shadow:none}.sc tr.nx{box-shadow:inset 4px 0 0 var(--gold)}.sc .dt b{display:inline}.sc .dt small{margin-left:6px}}
 .sc .meta{display:none}
 </style>
   <section class="sec" id="schedule">
-    <header><div><div class="eye">Faiz-e-Husaini, Kuwait</div><h2>Group Leader schedule</h2><p class="sub">Who leads which tour, Dec 2026 – Jan 2027.</p></div><span class="count" id="schCount"></span></header>
+    <header><div><div class="eye">Faiz-e-Husaini, Kuwait</div><h2>Group Leader schedule</h2><p class="sub" id="schSub">Who leads which tour — live from FHK Office.</p></div><span class="count" id="schCount"></span></header>
     <div class="card schd">
       <div class="stools">
-        <input type="search" id="q" placeholder="Search GL name, date or Hijri date" aria-label="Search schedule">
-        <label class="tog"><input type="checkbox" id="showPast"> Show completed tours</label>
+        <input type="search" id="q" placeholder="Search GL, tour, date or Hijri date" aria-label="Search schedule">
+        <label class="tog"><input type="checkbox" id="showPast"> Show older tours too</label>
       </div>
-      <table class="sc"><thead><tr><th>SN</th><th>Travel date</th><th>Hijri date</th><th>Tour</th><th>Bus</th><th>GL name</th><th>Status</th><th></th></tr></thead><tbody id="schBody"></tbody></table>
+      <table class="sc"><thead><tr><th>SN</th><th>Travel date</th><th>GL</th><th>Tour</th><th>Days · Hijri</th><th>Bus</th><th>Status</th><th></th></tr></thead><tbody id="schBody"></tbody></table>
       <div class="empty" id="schEmpty" hidden>No tours match your search.</div>
     </div>
   </section>
@@ -485,9 +487,12 @@ document.getElementById("copyForm").addEventListener("click",async()=>{
 let SCH=window.FHK_SCH||[];
 try{const c=JSON.parse(localStorage.getItem("fhk-sched")||"null");if(Array.isArray(c)&&c.length)SCH=c}catch(e){}
 const WD=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+let schedAt="";
+const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 async function loadSched(){if(!ENDPOINT)return;try{const d=await (await fetch(ENDPOINT+"?action=sched")).json();if(!d||!Array.isArray(d.sched)||!d.sched.length)return;
  SCH=d.sched.map(x=>{const [y,m,dd]=x.date.split("-").map(Number);return[x.date,WD[new Date(y,m-1,dd).getDay()],x.hijri,+x.days||3,x.bus,x.gl,x.tour||""]});
- try{localStorage.setItem("fhk-sched",JSON.stringify(SCH))}catch(e){}renderSch()}catch(e){}}
+ try{localStorage.setItem("fhk-sched",JSON.stringify(SCH))}catch(e){}
+ schedAt=new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});renderSch()}catch(e){}}
 const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const pd=v=>{const [y,m,d]=v.split("-").map(Number);return new Date(y,m-1,d)};
 function renderSch(){
@@ -501,15 +506,17 @@ function renderSch(){
   const dd=Math.round((d-t)/864e5);
   const lbl=`${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`;
   const glN=rn(r[5]);
-  const hay=(glN+" "+lbl+" "+r[2]+" "+r[1]).toLowerCase();
-  if(q&&!hay.includes(q))return"";if(past&&!showPast&&!q)return"";
+  const hay=(glN+" "+lbl+" "+r[2]+" "+r[1]+" "+(r[6]||"")).toLowerCase();
+  if(q&&!hay.includes(q))return"";if(!showPast&&!q&&end<addD(t,-14))return"";
   shown++;
   const tag=past?'<span class="tag">Completed</span>':on?'<span class="tag on">On tour</span>':i===nextIdx?`<span class="tag next">Next · ${dd===0?"today":dd===1?"tomorrow":"in "+dd+" days"}</span>`:`<span class="tag up">In ${dd} days</span>`;
   const name=r[6]?r[6]:`KUN ${d.getDate()} ${MON[d.getMonth()].toUpperCase()} ${d.getFullYear()} (${r[3]}D) ${r[4]}`;
-  return `<tr class="${past?"past":""} ${i===nextIdx&&!on?"nx":""}"><td class="no">${i+1}</td><td class="dt"><b>${esc(lbl)}</b><small>${esc(r[1])}</small></td><td class="hj">${esc(r[2])}${r[6]?`<br><small style="color:var(--mute)">${esc(r[6])}</small>`:""}</td><td class="dd"><span class="dz d${r[3]}">${r[3]} days</span></td><td class="bs">${esc(r[4])}</td><td class="nm">${esc(glN)}</td><td class="meta">${r[6]?esc(r[6])+" · ":""}${esc(r[2])} · ${r[3]} days · Bus ${esc(r[4])}</td><td class="st">${tag}</td><td class="ac">${past?"":`<button class="mine" data-n="${esc(name)}" data-d="${r[0]}" data-days="${r[3]}" data-gl="${esc(glN)}">Set as my trip</button>`}</td></tr>`}).join("");
+  return `<tr class="${past?"past":""} ${i===nextIdx&&!on?"nx":""}"><td class="no">${i+1}</td><td class="dt"><b>${esc(lbl)}</b><small>${esc(r[1])}</small></td><td class="nm">${esc(glN)}</td><td class="tr">${r[6]?esc(r[6]):'<span class="none">—</span>'}</td><td class="dh"><span class="dz d${r[3]}">${r[3]} days</span> · <span class="hj">${esc(r[2])}</span></td><td class="bs">${esc(r[4])}</td><td class="meta">${r[6]?esc(r[6])+" · ":""}${esc(r[2])} · ${r[3]} days · Bus ${esc(r[4])}</td><td class="st">${tag}</td><td class="ac">${past?"":`<button class="mine" data-n="${esc(name)}" data-d="${r[0]}" data-days="${r[3]}" data-gl="${esc(glN)}">Set as my trip</button>`}</td></tr>`}).join("");
  document.getElementById("schBody").innerHTML=rows;
  document.getElementById("schEmpty").hidden=shown>0;
  document.getElementById("schCount").textContent=up+" upcoming";
+ if(SCH.length){const a=pd(SCH[0][0]),b=pd(SCH[SCH.length-1][0]);const f=x=>MON[x.getMonth()]+" "+x.getFullYear();
+  document.getElementById("schSub").innerHTML=`Who leads which tour, ${esc(f(a))}${f(a)!==f(b)?" – "+esc(f(b)):""}. <span class="sync2"><i></i>${schedAt?"Live from FHK Office · updated "+schedAt:"Saved copy — will update when online"}</span>`}
 }
 document.getElementById("q").addEventListener("input",renderSch);
 document.getElementById("showPast").addEventListener("change",renderSch);
@@ -530,6 +537,8 @@ renderSch();
 render();
 loadGL();
 loadSched();
+setInterval(()=>{loadSched();loadGL()},60000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){loadSched();loadGL()}});
 /* Browsers refill form fields from their own memory after a reload or Back,
    which can hide saved ticks. Re-apply what this phone has saved once the page is shown. */
 addEventListener("pageshow",()=>{try{const v=JSON.parse(localStorage.getItem(K));if(v&&v.c)st=v}catch(e){}fillTrip();render()});
