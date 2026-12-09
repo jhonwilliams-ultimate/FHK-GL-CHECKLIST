@@ -75,3 +75,15 @@ To download as Excel: **File → Download → Microsoft Excel (.xlsx)**.
 ## Notes
 - If a GL has no internet, ticks wait on the phone and send automatically when they are back online.
 - Anyone with the site link can pick a GL name, so share the link only with GLs.
+
+## GL login (personal PIN)
+
+Each Group Leader logs in to the checklist site with their name and a personal 4–6 digit PIN.
+The office script only accepts ticks and reports from a logged-in GL, and only for their own trips.
+
+- **Set or reset a PIN:** dashboard → GL performance → Manage GLs → *Set PIN* / *Reset PIN*. Share the PIN with the GL privately. Saving a PIN signs out every phone that GL uses.
+- **Change PIN (GL):** on the checklist site, tap *Change PIN* next to their name (current PIN, then the new one twice). Their other phones are signed out.
+- **Lost phone:** Manage GLs → *Log out phones*. The PIN stays the same.
+- **Wrong PIN:** after 5 wrong tries the GL is locked out for 15 minutes (or until management resets the PIN).
+- PINs are never stored in the sheet: only salted hashes, in the Apps Script project's Script properties (`GL_AUTH`), with the signing key in `AUTH_SECRET`. Do not share or edit those two properties.
+- A GL with no PIN yet cannot send updates. Set PINs for all active GLs before their next tour.

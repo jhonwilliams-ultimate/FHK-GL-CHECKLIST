@@ -179,6 +179,7 @@ main{padding:26px 0 40px}
 .legend span{display:inline-flex;align-items:center;gap:6px}.legend i{width:14px;height:14px;border-radius:4px;display:inline-block}
 .vline{font-size:13px;color:var(--mute);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .vline b{color:var(--g)}.vline .pend{font-weight:600}
+.pinok{color:var(--ok);font-weight:600}.pinno{color:var(--warn);font-weight:600}.pinnote{display:block;color:var(--mute);font-size:12.5px;margin-top:6px;flex-basis:100%}
 
 /* ---------- Leaderboard: Fatimid gem board ---------- */
 .lbx{position:relative;overflow:hidden;border:1.5px solid #c9a55a;box-shadow:0 0 0 4px #fbf6ea,0 0 0 5.5px #e2cc97}
@@ -312,8 +313,9 @@ async function loadSched(){try{let d=await api({action:"sched"});
  setSched(d)}catch(e){}}
 let GLL=[],REN={};   /* live GL list from the sheet: [{name,status,previous}], old name -> new name */
 const rn=v=>String(v||"").split(/\s+or\s+/i).map(x=>REN[x.trim()]||x.trim()).join(" or ");
-function setGL(d){if(!d||!Array.isArray(d.gls))return;GLL=d.gls;REN=d.renames||{};GLS=GLL.filter(g=>g.status!=="Removed").map(g=>g.name)}
-async function loadGL(){try{let d=await api({action:"gls"});
+let PINS=[];
+function setGL(d){if(!d||!Array.isArray(d.gls))return;if(Array.isArray(d.pins))PINS=d.pins;GLL=d.gls;REN=d.renames||{};GLS=GLL.filter(g=>g.status!=="Removed").map(g=>g.name)}
+async function loadGL(){try{let d=await api({action:"gl",op:"list"});if(d.error)d=await api({action:"gls"});
  if(d&&Array.isArray(d.gls)&&!d.gls.length&&(window.FHK_GLS||[]).length)d=await api({action:"gl",op:"seed",names:JSON.stringify(window.FHK_GLS)});
  setGL(d)}catch(e){}}
 const CPN=16;   /* office checkpoints per trip (keep in step with the GL checklist) */
@@ -505,22 +507,26 @@ $("schedAll").addEventListener("change",()=>DATA&&draw(DATA));
 function openManage(msg){openTrip=null;const M=DATA?model(DATA):{trips:[]};
  const cnt=n=>M.trips.filter(x=>x.gl===n).length;
  const act=GLL.filter(g=>g.status!=="Removed").sort((a,b)=>a.name.localeCompare(b.name)),rem=GLL.filter(g=>g.status==="Removed").sort((a,b)=>a.name.localeCompare(b.name));
- const row=g=>`<div class="card mg" data-n="${esc(g.name)}"><div class="mgv"><div class="mgt"><b>${esc(g.name)}</b><small>${cnt(g.name)} trip${cnt(g.name)===1?"":"s"} tracked${g.previous?" · formerly "+esc(g.previous):""}</small></div>
-  <span class="mgb">${g.status==="Removed"?`<button class="btn o sm" data-op="restore">Restore</button>`:`<button class="btn o sm" data-op="edit">Edit</button><button class="btn o sm del" data-op="ask-remove">Remove</button>`}</span></div></div>`;
+ const row=g=>`<div class="card mg" data-n="${esc(g.name)}"><div class="mgv"><div class="mgt"><b>${esc(g.name)}</b><small>${cnt(g.name)} trip${cnt(g.name)===1?"":"s"} tracked${g.previous?" · formerly "+esc(g.previous):""} · ${PINS.includes(g.name)?'<span class="pinok">PIN set</span>':'<span class="pinno">No PIN yet</span>'}</small></div>
+  <span class="mgb">${g.status==="Removed"?`<button class="btn o sm" data-op="restore">Restore</button>`:`<button class="btn o sm" data-op="ask-pin">${PINS.includes(g.name)?"Reset PIN":"Set PIN"}</button>${PINS.includes(g.name)?`<button class="btn o sm" data-op="ask-logout">Log out phones</button>`:""}<button class="btn o sm" data-op="edit">Edit</button><button class="btn o sm del" data-op="ask-remove">Remove</button>`}</span></div></div>`;
  openDr("Manage Group Leaders",`${act.length} active · ${rem.length} removed`,`
   ${msg?`<div class="card mgmsg">${esc(msg)}</div>`:""}
   <form class="card mgadd" id="addF"><label for="addN"><b>Add a Group Leader</b></label><div class="mgr"><input id="addN" placeholder="e.g. Yusuf Bhai Example" autocomplete="off" required><button class="btn" type="submit">Add</button></div><small>New names appear in the GL checklist dropdown straight away.</small></form>
   <div><div class="eye">Active (${act.length})</div>${act.map(row).join("")||'<div class="card empty">No active GLs.</div>'}</div>
   ${rem.length?`<div><div class="eye">Removed (${rem.length})</div>${rem.map(row).join("")}</div>`:""}
-  <p class="sub" style="margin:0">Edit renames the GL everywhere: checklist dropdown, schedule, dashboard, leaderboard and their past records and tabs in the sheet. Remove hides the GL from the checklist dropdown; past trips and scores are kept.</p>`);
+  <p class="sub" style="margin:0">Each GL logs in to the checklist with a personal PIN, and can only fill in their own trips. Set PIN / Reset PIN gives a new PIN (all their phones are signed out); GLs can change their PIN themselves after logging in. Edit renames the GL everywhere: checklist dropdown, schedule, dashboard, leaderboard and their past records and tabs in the sheet. Remove hides the GL from the checklist dropdown; past trips and scores are kept.</p>`);
  $("addF").addEventListener("submit",e=>{e.preventDefault();const v=$("addN").value.trim();if(v)glOp({op:"add",name:v},`${v} added`)})}
 async function glOp(q,okMsg){$("drB").style.opacity=".6";try{const d=await api(Object.assign({action:"gl"},q));
- if(d.error){const m={exists:"That name already exists.",notfound:"That GL was not found — refresh and try again.",name:"Please enter a name.",pin:"Your PIN expired. Please unlock again."};toast(m[d.error]||"Could not save. Try again.");$("drB").style.opacity="";return}
+ if(d.error){const m={exists:"That name already exists.",notfound:"That GL was not found — refresh and try again.",name:"Please enter a name.",pin:"Your PIN expired. Please unlock again.",pinformat:"PIN must be 4 to 6 digits.",nopin:"No PIN set for this GL."};toast(m[d.error]||"Could not save. Try again.");$("drB").style.opacity="";return}
  setGL(d);toast(okMsg);await load();openManage()}catch(e){toast("Could not reach the office sheet. Try again.");$("drB").style.opacity=""}}
 $("manageBtn").addEventListener("click",()=>openManage());
 $("drB").addEventListener("click",e=>{const b=e.target.closest("[data-op]");if(!b)return;const card=b.closest(".mg");const n=card.dataset.n;const op=b.dataset.op;const v=card.querySelector(".mgv");
  if(op==="edit"){v.innerHTML=`<div class="mgr" style="flex:1"><input class="mgi" value="${esc(n)}" aria-label="New name for ${esc(n)}"><button class="btn sm" data-op="ask-rename">Save</button><button class="btn o sm" data-op="cancel">Cancel</button></div>`;card.querySelector(".mgi").focus();return}
  if(op==="cancel"){openManage();return}
+ if(op==="ask-pin"){v.innerHTML=`<div class="mgr" style="flex:1"><input class="mgi" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{4,6}" placeholder="4–6 digit PIN" aria-label="New PIN for ${esc(n)}" autocomplete="off"><button class="btn sm" data-op="setpin">Save PIN</button><button class="btn o sm" data-op="cancel">Cancel</button></div><small class="pinnote">Share the PIN with ${esc(n)} privately. Saving signs out every phone they use; they can change it themselves after logging in.</small>`;card.querySelector(".mgi").focus();return}
+ if(op==="setpin"){const pv=card.querySelector(".mgi").value.trim();if(!/^\d{4,6}$/.test(pv)){toast("PIN must be 4 to 6 digits");return}glOp({op:"setPin",name:n,newPin:pv},"PIN saved for "+n);return}
+ if(op==="ask-logout"){v.innerHTML=`<div class="mgt"><b>Log out ${esc(n)} on all phones?</b><small>Their PIN stays the same. They log in again to keep sending ticks.</small></div><button class="btn sm" data-op="logout">Log out</button><button class="btn o sm" data-op="cancel">Cancel</button>`;return}
+ if(op==="logout"){glOp({op:"logout",name:n},n+" logged out on all phones");return}
  if(op==="ask-rename"){const nn=card.querySelector(".mgi").value.trim();if(!nn||nn===n){openManage();return}card.dataset.nn=nn;
   v.innerHTML=`<div class="mgt"><b>Rename “${esc(n)}” to “${esc(nn)}”?</b><small>Updates the dropdown, schedule, dashboard, leaderboard, and their trips, tabs and records in the sheet. Phones using the old name switch automatically.</small></div><button class="btn sm" data-op="rename">Rename</button><button class="btn o sm" data-op="cancel">Cancel</button>`;return}
  if(op==="rename"){glOp({op:"rename",name:n,newName:card.dataset.nn},"Renamed to "+card.dataset.nn);return}

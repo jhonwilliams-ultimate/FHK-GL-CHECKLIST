@@ -156,7 +156,7 @@ a{color:var(--g2)}button,input{font:inherit}
       <span class="pillb" id="status">Not started</span>
     </div>
     <div class="fields">
-      <div><label for="tgl">Group Leader name <span class="req">*</span></label><select id="tgl" autocomplete="off"><option value="">Select your name…</option></select><input id="tglOther" placeholder="Type your full name" autocomplete="off" hidden style="margin-top:8px"></div>
+      <div><label>Group Leader <span class="req">*</span></label><div class="glbox" id="glBox"></div></div>
       <div><label for="tname">Tour name <span class="req">*</span></label><input id="tname" placeholder="e.g. KUN 24 DEC 2026 (5D)" autocomplete="off"></div>
       <div><label for="tdays">Tour days</label><input id="tdays" autocomplete="off" type="number" min="1" max="30" inputmode="numeric" placeholder="e.g. 5"></div>
       <div><label for="tdate">Travel date <span class="req">*</span></label><input id="tdate" type="date" autocomplete="off"></div>
@@ -220,6 +220,15 @@ dialog{border:1.5px solid var(--line);border-radius:14px;padding:24px;max-width:
 dialog::backdrop{background:rgba(0,0,0,.45)}
 dialog h3{font-size:20px;margin-bottom:8px}
 dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+.glbox{min-height:46px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;flex-wrap:wrap}
+.glbox b{flex:1;min-width:0;font-size:16px;display:flex;align-items:center;gap:7px}.glbox b svg{flex:none;color:var(--ok)}
+.glbox .lk{border:0;background:none;color:var(--g);font-weight:600;font-size:13.5px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:6px 4px;min-height:32px}
+.glbox.out{border-style:dashed}.glbox.out span{flex:1;color:var(--mute);font-size:15px}.glbox.miss{border-color:var(--warn);box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 18%,transparent)}
+.af label{display:block;font-size:13.5px;color:var(--mute);margin:12px 0 5px}
+.af input,.af select{width:100%;height:46px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:0 12px;font-size:16px}
+.af input.pin{letter-spacing:.3em;font-size:20px}
+.af .err{color:var(--warn);font-size:14px;margin-top:10px;min-height:1em}
+.af .hint{color:var(--mute);font-size:13.5px;margin:4px 0 0}
 </style>
   <section class="sec" id="contacts">
     <header><div><div class="eye">Always reachable</div><h2>Emergency &amp; help</h2></div></header>
@@ -296,6 +305,15 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
 
 <dialog id="dlg"><h3>Start a new trip?</h3><div>This clears every tick, time stamp, tour name and date on this phone.</div><div class="row"><button class="btn o" id="no">Cancel</button><button class="btn" id="yes">Clear all</button></div></dialog>
 <dialog id="rdlg"><h3>Submit trip report?</h3><div id="rsum"></div><div class="row"><button class="btn o" id="rno">Cancel</button><button class="btn" id="ryes">Submit</button></div></dialog>
+<dialog id="ldlg"><form class="af" id="lform" method="dialog"><h3>Group Leader login</h3><p class="hint">Use the personal PIN given by FHK Office. You stay logged in on this phone.</p>
+<label for="lgl">Your name</label><select id="lgl" required><option value="">Select your name…</option></select>
+<label for="lpin">PIN</label><input id="lpin" class="pin" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]{4,6}" maxlength="6" required>
+<div class="err" id="lerr" role="alert"></div><div class="row"><button class="btn o" type="button" id="lno">Cancel</button><button class="btn" type="submit" id="lgo">Log in</button></div></form></dialog>
+<dialog id="pdlg"><form class="af" id="pform" method="dialog"><h3>Change your PIN</h3><p class="hint">4 to 6 digits. Your other phones will need to log in again.</p>
+<label for="pold">Current PIN</label><input id="pold" class="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" required>
+<label for="pnew">New PIN</label><input id="pnew" class="pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" required>
+<label for="pnew2">New PIN again</label><input id="pnew2" class="pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" required>
+<div class="err" id="perr" role="alert"></div><div class="row"><button class="btn o" type="button" id="pno">Cancel</button><button class="btn" type="submit" id="pgo">Save PIN</button></div></form></dialog>
 <dialog id="ndlg"><h3>Is this a new trip?</h3><div id="nmsg"></div><div class="row" style="flex-wrap:wrap"><button class="btn o" id="nkeep">No, just correct it</button><button class="btn" id="nnew">Yes, start new trip</button></div></dialog>
 <div class="toast" id="toast" role="status"></div>
 
@@ -404,19 +422,53 @@ document.getElementById("secs").addEventListener("change",e=>{
  save();render();
  send("tick",{section:secTitle(b.id),item:label(b.id),status:b.checked?"Done":"Unticked"});
 });
-const tg=document.getElementById("tgl"),tgo=document.getElementById("tglOther"),tdy=document.getElementById("tdays");
-function buildGL(){const list=[...GLS].sort((a,b)=>a.localeCompare(b));
- const keep=st.gl&&st.gl!=="__other"&&!list.includes(st.gl)?[st.gl]:[];   /* a GL removed mid-trip keeps their own name selected */
- tg.innerHTML=`<option value="">Select your name…</option>`+list.concat(keep).map(n=>`<option>${esc(n)}</option>`).join("")+`<option value="__other">Other (type name)</option>`;tg.value=st.gl||""}
-buildGL();
-function fillTrip(){tg.value=st.gl||"";tgo.hidden=st.gl!=="__other";tgo.value=st.glOther||"";tn.value=st.name||"";tdy.value=st.days||"";td.value=st.date||""}
-fillTrip();
+const tdy=document.getElementById("tdays");
+/* ---------- GL login (personal PIN, checked by the office script) ---------- */
+const KA="fhk-gl-auth";let AU=null;try{AU=JSON.parse(localStorage.getItem(KA))}catch(e){}
+const saveAU=()=>{try{AU?localStorage.setItem(KA,JSON.stringify(AU)):localStorage.removeItem(KA)}catch(e){}};
+const glBox=document.getElementById("glBox");
+function renderGLBox(){if(AU){glBox.className="glbox";glBox.innerHTML=`<b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l4 4 10-10"/></svg>${esc(AU.gl)}</b><button type="button" class="lk" id="chPin">Change PIN</button><button type="button" class="lk" id="lgOut">Log out</button>`}
+ else{glBox.className="glbox out";glBox.innerHTML=`<span>Not logged in</span><button type="button" class="btn sm" id="lgIn">Log in</button>`}}
+function applyLogin(gl){if(st.gl&&st.gl!==gl&&Object.keys(st.c).length){st={c:{},gl,tid:newId()};toast("New checklist for "+gl+" — the previous trip stays saved in the office")}else st.gl=gl;
+ save();renderGLBox();fillTrip();render();renderSch();tripChanged()}
+const ldlg=document.getElementById("ldlg"),lgl=document.getElementById("lgl"),lpin=document.getElementById("lpin"),lerr=document.getElementById("lerr");
+function openLogin(msg){lgl.innerHTML=`<option value="">Select your name…</option>`+[...GLS].sort((a,b)=>a.localeCompare(b)).map(n=>`<option>${esc(n)}</option>`).join("");
+ lgl.value=(st.gl&&GLS.includes(st.gl))?st.gl:"";lpin.value="";lerr.textContent=msg||"";try{ldlg.showModal()}catch(e){ldlg.setAttribute("open","")}setTimeout(()=>(lgl.value?lpin:lgl).focus(),50)}
+const AERR={wrong:"Wrong PIN.",locked:"Too many wrong tries. Please wait 15 minutes or ask FHK Office to reset your PIN.",nopin:"No PIN set for you yet — please ask FHK Office.",notfound:"Name not found — please choose from the list.",pinformat:"PIN must be 4 to 6 digits.",auth:"You were logged out. Please log in again."};
+const aerr=d=>(AERR[d.error]||"Could not log in. Try again.")+(d.error==="wrong"&&d.left?` ${d.left} tr${d.left===1?"y":"ies"} left.`:"");
+document.getElementById("lform").addEventListener("submit",async e=>{e.preventDefault();const gl=lgl.value,pin=lpin.value.trim();
+ if(!gl){lerr.textContent="Please choose your name.";return}if(!/^\d{4,6}$/.test(pin)){lerr.textContent=AERR.pinformat;return}
+ const go=document.getElementById("lgo");go.disabled=true;go.textContent="Checking…";lerr.textContent="";
+ try{const d=await fetch(ENDPOINT+"?"+new URLSearchParams({action:"login",gl,pin})).then(r=>r.json());
+  if(d.ok){AU={gl:d.gl,token:d.token};saveAU();ldlg.close();applyLogin(d.gl);toast("Welcome, "+d.gl);flush()}else{lerr.textContent=aerr(d);lpin.value="";lpin.focus()}}
+ catch(err){lerr.textContent="No connection. Please try again when online."}
+ go.disabled=false;go.textContent="Log in"});
+document.getElementById("lno").addEventListener("click",()=>ldlg.close());
+const pdlg=document.getElementById("pdlg"),perr=document.getElementById("perr");
+document.getElementById("pform").addEventListener("submit",async e=>{e.preventDefault();const o=document.getElementById("pold").value.trim(),n=document.getElementById("pnew").value.trim(),n2=document.getElementById("pnew2").value.trim();
+ if(!/^\d{4,6}$/.test(n)){perr.textContent=AERR.pinformat;return}if(n!==n2){perr.textContent="The two new PINs do not match.";return}if(n===o){perr.textContent="Choose a PIN different from the current one.";return}
+ const go=document.getElementById("pgo");go.disabled=true;go.textContent="Saving…";perr.textContent="";
+ try{const d=await fetch(ENDPOINT+"?"+new URLSearchParams({action:"pinChange",token:AU.token,oldPin:o,newPin:n})).then(r=>r.json());
+  if(d.ok){const old=AU.token;AU={gl:d.gl,token:d.token};saveAU();Q.forEach(x=>{if(x.token===old)x.token=d.token});saveQ();pdlg.close();toast("PIN changed")}
+  else if(d.error==="auth"){pdlg.close();logout(AERR.auth)}else perr.textContent=d.error==="wrong"?"Current PIN is wrong."+(d.left?` ${d.left} tr${d.left===1?"y":"ies"} left.`:""):aerr(d)}
+ catch(err){perr.textContent="No connection. Please try again when online."}
+ go.disabled=false;go.textContent="Save PIN"});
+document.getElementById("pno").addEventListener("click",()=>pdlg.close());
+function logout(msg){AU=null;saveAU();renderGLBox();renderSch();if(msg)openLogin(msg)}
+glBox.addEventListener("click",e=>{const id=e.target.id;
+ if(id==="lgIn")openLogin();
+ if(id==="lgOut"){logout();toast("Logged out — ticks on this phone are kept")}
+ if(id==="chPin"){["pold","pnew","pnew2"].forEach(i=>document.getElementById(i).value="");perr.textContent="";try{pdlg.showModal()}catch(err){pdlg.setAttribute("open","")}setTimeout(()=>document.getElementById("pold").focus(),50)}});
+async function checkMe(){if(!AU||!ENDPOINT)return;try{const d=await fetch(ENDPOINT+"?"+new URLSearchParams({action:"me",token:AU.token})).then(r=>r.json());
+ if(d.error==="auth")logout("Your PIN was changed or reset. Please log in again.");else if(d.gl&&d.gl!==AU.gl){AU.gl=d.gl;saveAU();st.gl=d.gl;save();renderGLBox()}}catch(e){}}
+function fillTrip(){tn.value=st.name||"";tdy.value=st.days||"";td.value=st.date||""}
+renderGLBox();fillTrip();
 async function loadGL(){if(!ENDPOINT)return;try{const r=await fetch(ENDPOINT+"?action=gls");const d=await r.json();if(!d||!Array.isArray(d.gls)||!d.gls.length)return;
  GLS=d.gls.filter(g=>g.status!=="Removed").map(g=>g.name);REN=d.renames||{};
  try{localStorage.setItem("fhk-gls",JSON.stringify({gls:GLS,renames:REN}))}catch(e){}
  if(st.gl&&REN[st.gl]){st.gl=REN[st.gl];save()}
- buildGL();fillTrip();renderSch()}catch(e){}}
-const glName=()=>st.gl==="__other"?(st.glOther||"").trim():(st.gl||"");
+ renderSch()}catch(e){}}
+const glName=()=>AU?AU.gl:"";
 const newId=()=>"T"+Date.now().toString(36).toUpperCase()+Math.random().toString(36).slice(2,5).toUpperCase();
 if(!st.tid){st.tid=newId();save()}
 let tripT;const tripChanged=()=>{save();render();clearTimeout(tripT);tripT=setTimeout(()=>{if(glName()&&st.name&&st.date)send("trip",{})},1500)};
@@ -424,23 +476,21 @@ let tripT;const tripChanged=()=>{save();render();clearTimeout(tripT);tripT=setTi
 const ndlg=document.getElementById("ndlg");let pendingTrip=null;
 const prettyDate=v=>{if(!v)return"no date";const [y,m,d]=v.split("-").map(Number);return new Date(y,m-1,d).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})};
 function guardTrip(next,apply,revert){
- const c=counts();const nextGl=next.gl===undefined?glName():(next.gl==="__other"?(st.glOther||""):next.gl);const nextDate=next.date===undefined?st.date:next.date;
- const changed=(next.gl!==undefined&&next.gl!==st.gl)||(next.date!==undefined&&next.date!==st.date);
+ const c=counts();const nextGl=glName();const nextDate=next.date===undefined?st.date:next.date;
+ const changed=next.date!==undefined&&next.date!==st.date;
  if(!c.done||!changed){apply();return}
  pendingTrip={apply,revert};
  document.getElementById("nmsg").innerHTML=`<p style="margin:0 0 8px">This phone has <b>${c.done} ticked items</b> for <b>${esc(glName()||"—")}</b> · ${esc(prettyDate(st.date))}.</p><p style="margin:0 0 8px">You are changing it to <b>${esc(nextGl||"—")}</b> · ${esc(prettyDate(nextDate))}.</p><p style="margin:0;color:var(--mute);font-size:14.5px">Start a new trip to begin a fresh checklist. The last trip stays saved in the FHK Office sheet.</p>`;
  try{ndlg.showModal()}catch(e){ndlg.setAttribute("open","")}}
 document.getElementById("nnew").addEventListener("click",()=>{const p=pendingTrip;pendingTrip=null;ndlg.close();if(!p)return;
  if(tripT){clearTimeout(tripT);tripT=null;if(glName()&&st.name&&st.date)send("trip",{})}
- st={c:{},gl:st.gl,glOther:st.glOther,name:st.name,days:st.days,date:st.date,tid:newId()};p.apply();toast("New trip started — fresh checklist")});
+ st={c:{},gl:st.gl,name:st.name,days:st.days,date:st.date,tid:newId()};p.apply();toast("New trip started — fresh checklist")});
 document.getElementById("nkeep").addEventListener("click",()=>{const p=pendingTrip;pendingTrip=null;ndlg.close();if(p)p.apply()});
 ndlg.addEventListener("cancel",()=>{const p=pendingTrip;pendingTrip=null;if(p&&p.revert)p.revert()});
-tg.addEventListener("change",()=>{const v=tg.value;guardTrip({gl:v},()=>{st.gl=v;fillTrip();if(st.gl==="__other")tgo.focus();tg.classList.remove("miss");tripChanged()},()=>fillTrip())});
-tgo.addEventListener("input",()=>{st.glOther=tgo.value;tgo.classList.remove("miss");tripChanged()});
 tn.addEventListener("input",()=>{st.name=tn.value;tn.classList.remove("miss");tripChanged()});
 tdy.addEventListener("input",()=>{st.days=tdy.value;tripChanged()});
 td.addEventListener("change",()=>{const v=td.value;guardTrip({date:v},()=>{st.date=v;fillTrip();td.classList.remove("miss");tripChanged()},()=>fillTrip())});
-function needTrip(){const miss=[];if(!glName())miss.push(st.gl==="__other"?tgo:tg);if(!(st.name||"").trim())miss.push(tn);if(!st.date)miss.push(td);
+function needTrip(){if(!AU){glBox.classList.add("miss");openLogin();return true}glBox.classList.remove("miss");const miss=[];if(!(st.name||"").trim())miss.push(tn);if(!st.date)miss.push(td);
  if(!miss.length)return false;miss.forEach(x=>x.classList.add("miss"));document.querySelector(".trip").scrollIntoView({block:"start"});setTimeout(()=>miss[0].focus({preventScroll:true}),400);toast("First fill in your name, tour name and travel date");return true}
 const label=id=>{const it=all.find(x=>x.id===id);return it?it.t:id};
 const secTitle=id=>{const s=S.find(x=>x.id===id.split("-")[0]);return s?s.title:""};
@@ -448,13 +498,16 @@ function counts(){const done=all.filter(x=>st.c[x.id]).length;return{done,total:
 let Q=[];try{Q=JSON.parse(localStorage.getItem(K+"-q"))||[]}catch(e){}
 const saveQ=()=>{try{localStorage.setItem(K+"-q",JSON.stringify(Q))}catch(e){}};
 function send(type,extra){const c=counts();const state=all.map(x=>{const v=st.c[x.id];return[x.id,secTitle(x.id),x.t,v?(typeof v==="string"?v:"✓"):""]});
- Q.push(Object.assign({type,state,tripId:st.tid,gl:glName(),tour:st.name||"",days:st.days||"",departure:st.date||"",done:c.done,total:c.total,pct:c.pct,checkpoints:c.cp,cpTotal:CPN,photos:c.ph,clientTime:new Date().toLocaleString("en-GB")},extra));if(Q.length>500)Q=Q.slice(-500);saveQ();flush()}
+ if(!AU)return;Q.push(Object.assign({type,token:AU.token,state,tripId:st.tid,gl:glName(),tour:st.name||"",days:st.days||"",departure:st.date||"",done:c.done,total:c.total,pct:c.pct,checkpoints:c.cp,cpTotal:CPN,photos:c.ph,clientTime:new Date().toLocaleString("en-GB")},extra));if(Q.length>500)Q=Q.slice(-500);saveQ();flush()}
 let busy=false;
 async function flush(){if(busy||!ENDPOINT||!Q.length){syncUI();return}busy=true;syncUI();
- while(Q.length){try{await fetch(ENDPOINT,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(Q[0])});Q.shift();saveQ()}catch(e){break}}
+ while(Q.length){const q=Q[0];if(!q.token&&AU&&q.gl===AU.gl)q.token=AU.token;   /* updates saved before logins existed */
+  if(!q.token){Q.shift();saveQ();continue}
+  try{await fetch(ENDPOINT,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(q)});Q.shift();saveQ()}catch(e){break}}
  busy=false;syncUI()}
 function syncUI(){const el=document.getElementById("sync"),t=document.getElementById("syncTxt");
  if(!ENDPOINT){el.className="sync off";t.textContent="Office sheet not connected yet — ticks are saved on this phone only.";return}
+ if(!AU){el.className="sync off";t.textContent="Log in with your PIN to send updates to FHK Office.";return}
  if(Q.length){el.className="sync wait";t.textContent=Q.length+(Q.length===1?" update":" updates")+" waiting to send to FHK Office — will send when online.";return}
  el.className="sync ok";t.textContent="Connected to FHK Office sheet · all updates sent."}
 addEventListener("online",flush);setInterval(flush,30000);flush();
@@ -473,7 +526,7 @@ addEventListener("scroll",spy,{passive:true});
 const dlg=document.getElementById("dlg");
 document.getElementById("resetBtn").addEventListener("click",()=>{try{dlg.showModal()}catch(e){dlg.setAttribute("open","")}});
 document.getElementById("no").addEventListener("click",()=>dlg.close());
-document.getElementById("yes").addEventListener("click",()=>{st={c:{},gl:st.gl,glOther:st.glOther,tid:newId()};save();fillTrip();render();dlg.close();toast("Checklist cleared for a new trip")});
+document.getElementById("yes").addEventListener("click",()=>{st={c:{},gl:st.gl,tid:newId()};save();fillTrip();render();dlg.close();toast("Checklist cleared for a new trip")});
 const tEl=document.getElementById("toast");let tt;
 function toast(m){tEl.textContent=m;tEl.classList.add("show");clearTimeout(tt);tt=setTimeout(()=>tEl.classList.remove("show"),2200)}
 document.getElementById("copyForm").addEventListener("click",async()=>{
@@ -511,7 +564,7 @@ function renderSch(){
   shown++;
   const tag=past?'<span class="tag">Completed</span>':on?'<span class="tag on">On tour</span>':i===nextIdx?`<span class="tag next">Next · ${dd===0?"today":dd===1?"tomorrow":"in "+dd+" days"}</span>`:`<span class="tag up">In ${dd} days</span>`;
   const name=r[6]?r[6]:`KUN ${d.getDate()} ${MON[d.getMonth()].toUpperCase()} ${d.getFullYear()} (${r[3]}D) ${r[4]}`;
-  return `<tr class="${past?"past":""} ${i===nextIdx&&!on?"nx":""}"><td class="no">${i+1}</td><td class="dt"><b>${esc(lbl)}</b><small>${esc(r[1])}</small></td><td class="nm">${esc(glN)}</td><td class="tr">${r[6]?esc(r[6]):'<span class="none">—</span>'}</td><td class="dh"><span class="dz d${r[3]}">${r[3]} days</span> · <span class="hj">${esc(r[2])}</span></td><td class="bs">${esc(r[4])}</td><td class="meta">${r[6]?esc(r[6])+" · ":""}${esc(r[2])} · ${r[3]} days · Bus ${esc(r[4])}</td><td class="st">${tag}</td><td class="ac">${past?"":`<button class="mine" data-n="${esc(name)}" data-d="${r[0]}" data-days="${r[3]}" data-gl="${esc(glN)}">Set as my trip</button>`}</td></tr>`}).join("");
+  return `<tr class="${past?"past":""} ${i===nextIdx&&!on?"nx":""}"><td class="no">${i+1}</td><td class="dt"><b>${esc(lbl)}</b><small>${esc(r[1])}</small></td><td class="nm">${esc(glN)}</td><td class="tr">${r[6]?esc(r[6]):'<span class="none">—</span>'}</td><td class="dh"><span class="dz d${r[3]}">${r[3]} days</span> · <span class="hj">${esc(r[2])}</span></td><td class="bs">${esc(r[4])}</td><td class="meta">${r[6]?esc(r[6])+" · ":""}${esc(r[2])} · ${r[3]} days · Bus ${esc(r[4])}</td><td class="st">${tag}</td><td class="ac">${past||(AU&&!String(glN).split(/\s+or\s+/i).map(x=>x.trim()).includes(AU.gl))?"":`<button class="mine" data-n="${esc(name)}" data-d="${r[0]}" data-days="${r[3]}" data-gl="${esc(glN)}">Set as my trip</button>`}</td></tr>`}).join("");
  document.getElementById("schBody").innerHTML=rows;
  document.getElementById("schEmpty").hidden=shown>0;
  document.getElementById("schCount").textContent=up+" upcoming";
@@ -521,8 +574,9 @@ function renderSch(){
 document.getElementById("q").addEventListener("input",renderSch);
 document.getElementById("showPast").addEventListener("change",renderSch);
 document.getElementById("schBody").addEventListener("click",e=>{const b=e.target.closest(".mine");if(!b)return;
- const nb={name:b.dataset.n,date:b.dataset.d,days:b.dataset.days,gl:GLS.includes(b.dataset.gl)?b.dataset.gl:undefined};
- guardTrip({date:nb.date,gl:nb.gl},()=>{st.name=nb.name;st.date=nb.date;st.days=nb.days;if(nb.gl)st.gl=nb.gl;fillTrip();tripChanged();toast("Set as your trip — "+st.name);document.querySelector(".trip").scrollIntoView({block:"start"})})});
+ if(!AU){openLogin();return}
+ const nb={name:b.dataset.n,date:b.dataset.d,days:b.dataset.days};
+ guardTrip({date:nb.date},()=>{st.name=nb.name;st.date=nb.date;st.days=nb.days;fillTrip();tripChanged();toast("Set as your trip — "+st.name);document.querySelector(".trip").scrollIntoView({block:"start"})})});
 const rdlg=document.getElementById("rdlg");
 document.getElementById("reportBtn").addEventListener("click",()=>{if(needTrip())return;const c=counts();const miss=all.filter(x=>!st.c[x.id]).length;
  document.getElementById("rsum").innerHTML=`<p style="margin:0 0 6px"><b>${esc(glName())}</b> · ${esc(st.name)}</p><p style="margin:0">${c.done}/${c.total} items done (${c.pct}%) · Checkpoints ${c.cp}/${CPN} · Photos ${c.ph}/9${miss?`<br><span style="color:var(--warn)">${miss} item${miss>1?"s":""} not ticked will be listed in the report.</span>`:""}</p>`;
@@ -537,8 +591,8 @@ renderSch();
 render();
 loadGL();
 loadSched();
-setInterval(()=>{loadSched();loadGL()},60000);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden){loadSched();loadGL()}});
+setInterval(()=>{loadSched();loadGL();checkMe()},60000);checkMe();
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){loadSched();loadGL();checkMe()}});
 /* Browsers refill form fields from their own memory after a reload or Back,
    which can hide saved ticks. Re-apply what this phone has saved once the page is shown. */
 addEventListener("pageshow",()=>{try{const v=JSON.parse(localStorage.getItem(K));if(v&&v.c)st=v}catch(e){}fillTrip();render()});

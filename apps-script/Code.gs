@@ -13,6 +13,10 @@
  *
  * GL list: managed from the dashboard (add / rename / remove). Feeds the GL checklist dropdown.
  *
+ * GL sign-in: each GL has a personal 4–6 digit PIN, set or reset by management in Manage GLs
+ * (stored hashed in Script properties). GLs can change it on the checklist site. Ticks and reports
+ * are accepted only from the signed-in GL, for their own trips.
+ *
  * Schedule: managed from the dashboard (add / edit / delete tours). Feeds the schedule on both pages.
  *
  * Tabs:
@@ -93,6 +97,9 @@ function doGet(e) {
   if (!p.action) return ContentService.createTextOutput('FHK GL checklist endpoint is running.');
   if (p.action === 'gls') return json_(glPublic_(book_()));   // names only, used by the GL checklist dropdown
   if (p.action === 'sched') return json_(schedPublic_(book_())); // tour schedule, shown on the GL checklist site
+  if (p.action === 'login') return json_(glLogin_(book_(), p));      // GL name + personal PIN -> sign-in token
+  if (p.action === 'me') { const who = whoIs_(book_(), p.token); return json_(who ? { gl: who } : { error: 'auth' }); }
+  if (p.action === 'pinChange') return json_(glPinChange_(book_(), p));
   const pin = PropertiesService.getScriptProperties().getProperty('DASH_PIN');
   if (!pin || String(p.pin || '') !== pin) { Utilities.sleep(800); return json_({ error: 'pin' }); }
   const ss = book_();
@@ -149,6 +156,10 @@ function doPost(e) {
     const ss = book_();
     const ren = glPublic_(ss).renames;          // a phone still using an old GL name is moved to the new one
     if (d.gl && ren[String(d.gl).trim()]) d.gl = ren[String(d.gl).trim()];
+    // Only a signed-in GL may write, and only to their own trips
+    const who = whoIs_(ss, d.token);
+    if (!who) return out_('auth');
+    if (d.type !== 'checklist' && String(d.gl || '').trim() !== who) return out_('not your trip');
     const now = Utilities.formatDate(new Date(), TZ, 'dd-MMM-yyyy HH:mm');
     applyChecklist_(ss, d);
     if (d.type === 'checklist') return out_('ok');
@@ -220,13 +231,97 @@ function glAdmin_(ss, p) {
       const prev = rows[i][2].split('|').map(x => x.trim()).filter(x => x && x !== nn);
       if (!prev.includes(name) && nn !== name) prev.push(name);
       sh.getRange(i + 2, 1, 1, 4).setValues([[nn, rows[i][1] || 'Active', prev.join(' | '), now]]);
-      if (nn !== name) renameEverywhere_(ss, name, nn);
-    } else return { error: 'op' };
-    return Object.assign({ ok: true }, glPublic_(ss));
+      if (nn !== name) {
+        renameEverywhere_(ss, name, nn);
+        const a = auth_();                       // the GL keeps their PIN and stays signed in
+        if (a[name]) { a[nn] = a[name]; delete a[name]; saveAuth_(a); }
+      }
+    } else if (op === 'setPin') {
+      if (i < 0) return { error: 'notfound' };
+      const pin = String(p.newPin || '');
+      if (!/^\d{4,6}$/.test(pin)) return { error: 'pinformat' };
+      const a = auth_();
+      a[name] = newPin_(pin, ((a[name] && a[name].v) || 0) + 1);   // new version signs out every phone
+      saveAuth_(a);
+      CacheService.getScriptCache().remove('fail:' + name);
+    } else if (op === 'logout') {
+      const a = auth_();
+      if (!a[name]) return { error: 'nopin' };
+      a[name].v += 1; saveAuth_(a);
+    } else if (op !== 'list') return { error: 'op' };
+    return Object.assign({ ok: true }, glPublic_(ss), { pins: Object.keys(auth_()) });
   } finally {
     lock.releaseLock();
   }
 }
+/* ---------- GL sign-in (personal PIN) ----------
+   PINs are kept only as salted SHA-256 hashes in Script properties (GL_AUTH), never in the sheet.
+   A sign-in token is the GL name + a version, signed with a secret (AUTH_SECRET). Changing or
+   resetting a PIN, or "Log out phones", raises the version, so every older token stops working. */
+const AUTH_KEY = 'GL_AUTH', MAX_FAILS = 5, LOCK_SECS = 900;
+function auth_() { return JSON.parse(PropertiesService.getScriptProperties().getProperty(AUTH_KEY) || '{}'); }
+function saveAuth_(a) { PropertiesService.getScriptProperties().setProperty(AUTH_KEY, JSON.stringify(a)); }
+function secret_() {
+  const props = PropertiesService.getScriptProperties();
+  let k = props.getProperty('AUTH_SECRET');
+  if (!k) { k = Utilities.getUuid() + Utilities.getUuid(); props.setProperty('AUTH_SECRET', k); }
+  return k;
+}
+function hex_(bytes) { return bytes.map(b => ('0' + (b & 255).toString(16)).slice(-2)).join(''); }
+function hashPin_(pin, salt) { return hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + '|' + pin, Utilities.Charset.UTF_8)); }
+function newPin_(pin, v) { const salt = Utilities.getUuid(); return { s: salt, h: hashPin_(pin, salt), v: v }; }
+function sign_(gl, v) { return hex_(Utilities.computeHmacSha256Signature(gl + '|' + v, secret_(), Utilities.Charset.UTF_8)); }
+function token_(gl, v) { return Utilities.base64EncodeWebSafe(JSON.stringify([gl, v]), Utilities.Charset.UTF_8) + '.' + sign_(gl, v); }
+/** The GL a token belongs to (following renames), or '' if it is missing, forged or signed out. */
+function whoIs_(ss, tok) {
+  try {
+    const parts = String(tok || '').split('.');
+    if (parts.length !== 2) return '';
+    const body = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(parts[0])).getDataAsString());
+    const gl = String(body[0]), v = Number(body[1]);
+    if (sign_(gl, v) !== parts[1]) return '';
+    const ren = glPublic_(ss).renames, cur = ren[gl] || gl, a = auth_()[cur];
+    return a && a.v === v ? cur : '';
+  } catch (err) { return ''; }
+}
+function checkPin_(name, pin) {
+  const cache = CacheService.getScriptCache(), key = 'fail:' + name;
+  const fails = Number(cache.get(key) || 0);
+  if (fails >= MAX_FAILS) return { error: 'locked' };
+  const a = auth_()[name];
+  if (!a) return { error: 'nopin' };
+  if (hashPin_(String(pin || ''), a.s) !== a.h) {
+    cache.put(key, String(fails + 1), LOCK_SECS); Utilities.sleep(700);
+    return { error: fails + 1 >= MAX_FAILS ? 'locked' : 'wrong', left: MAX_FAILS - fails - 1 };
+  }
+  cache.remove(key);
+  return { ok: true, a };
+}
+function glLogin_(ss, p) {
+  const name = clean_(p.gl);
+  const g = glPublic_(ss).gls.find(x => x.name === name);
+  if (!g || g.status === 'Removed') return { error: 'notfound' };
+  const r = checkPin_(name, p.pin);
+  return r.ok ? { ok: true, gl: name, token: token_(name, r.a.v) } : r;
+}
+function glPinChange_(ss, p) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    const who = whoIs_(ss, p.token);
+    if (!who) return { error: 'auth' };
+    if (!/^\d{4,6}$/.test(String(p.newPin || ''))) return { error: 'pinformat' };
+    const r = checkPin_(who, p.oldPin);
+    if (!r.ok) return r;
+    const a = auth_();
+    a[who] = newPin_(String(p.newPin), a[who].v + 1);   // other phones are signed out
+    saveAuth_(a);
+    return { ok: true, gl: who, token: token_(who, a[who].v) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function renameEverywhere_(ss, oldName, nn) {
   const sc = sheet_(ss, SCHED_TAB);
   if (sc.getLastRow() > 1) {
