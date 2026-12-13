@@ -1,6 +1,8 @@
 # FHK GL Trip Checklist — Guide
 
-**One site, one app for everyone:** https://jhonwilliams-ultimate.github.io/FHK-GL-CHECKLIST/
+**One site, one app for everyone:** https://fhk-gl-trips.vercel.app/
+
+Hosted on Vercel (project `fhk-gl-trips`, team Shokat's), linked to this GitHub repo: every push to `main` goes live automatically within about a minute. The old GitHub Pages address (https://jhonwilliams-ultimate.github.io/FHK-GL-CHECKLIST/) still works as a backup; both read the same records.
 
 The site opens on a login screen with two tabs:
 
