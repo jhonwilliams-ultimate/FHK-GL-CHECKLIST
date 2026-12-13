@@ -13,7 +13,7 @@
    IDEA: the FHK portal's own "control room": who is on the road, how far each checklist has got
    PICTURE: live trip cards with progress bars and 15-stop checkpoint strips, alerts first
    COLOUR and TYPE: FHK green band, cream Fatimid ground, white cards with gold borders; Inter
-   LAYOUT: header band → sticky section chips → alerts → live trips → schedule → GL table; drawer for details */
+   LAYOUT: header band → left menu (one section at a time: overview, verify, alerts, live, leaderboard, schedule, GLs, activity); drawer for details */
 :root{color-scheme:light;--bg:#f7f3ea;--card:#fff;--ink:#1b1f1d;--mute:#5d625f;--line:#ead9b6;--soft:#f3ecdc;--side:#123526;--g:#1d5e3f;--ok:#2e9a5e;--gold:#a7782a;--amber:#fbf3e1;--amberl:#ecc98a;--pill:#e3f1e8;--warn:#b4432c;--grey:#b9b2a0}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:120px}
@@ -49,11 +49,34 @@ button,input,select{font:inherit}
 .chips .wrap{display:flex;gap:6px;overflow-x:auto;padding-block:9px;scrollbar-width:none}
 .chips a{flex:none;text-decoration:none;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:7px 14px;font-size:14px;font-weight:500;white-space:nowrap}
 .chips a b{color:var(--g);margin-left:5px}
+/* ---------- App layout: menu on the left, one section at a time ---------- */
+.shell{display:grid;grid-template-columns:250px minmax(0,1fr);align-items:start;min-height:calc(100vh - 72px)}
+.side{position:sticky;top:0;height:100vh;overflow:auto;background:#fff;border-right:2px solid var(--line);padding:16px 10px 24px}
+.side nav{display:flex;flex-direction:column;gap:4px}
+.side a{display:flex;align-items:center;gap:12px;min-height:52px;padding:0 14px;border-radius:12px;font-size:16.5px;font-weight:600;color:var(--ink);text-decoration:none}
+.side a svg{flex:none;color:var(--g)}.side a span{flex:1}
+.side a b{min-width:28px;height:26px;padding:0 8px;border-radius:99px;background:#f3ecdc;color:var(--g);font-size:14px;display:grid;place-items:center}
+.side a:hover{background:#f7f1e3}
+.side a[aria-current=page]{background:#123526;color:#fff}.side a[aria-current=page] svg{color:#f6dc93}.side a[aria-current=page] b{background:#f6dc93;color:#123526}
+.side a[data-view=verify] b{background:#fde9c8;color:#7a4a08}
+.shell main{max-width:1100px;width:100%;padding-top:22px}
+.shell main>section[hidden]{display:none}
+.shell main>section:first-child,.shell main>section.sec{margin-top:0}
+.mbtn{display:none}.mbtn[hidden]{display:none!important}
+.sbg{position:fixed;inset:0;z-index:55;background:rgba(18,30,24,.45)}
+@media(max-width:900px){
+ .shell{grid-template-columns:1fr}
+ .side{position:fixed;top:0;left:0;bottom:0;z-index:60;width:min(84vw,300px);height:auto;transform:translateX(-102%);transition:transform .2s;box-shadow:8px 0 30px -12px rgba(0,0,0,.35)}
+ .side.open{transform:none}
+ .mbtn{display:inline-flex;align-items:center;font-size:16px;font-weight:700}
+}
+@media(prefers-reduced-motion:reduce){.side{transition:none}}
 </style>
 <header class="band">
   <div class="wrap">
     <img src="assets/fhk-logo.svg" alt="Faiz e Husaini logo">
     <div><strong>FHK Admin Panel</strong><small>FAIZ E HUSAINI · KUWAIT</small></div>
+    <button class="hb mbtn" id="menuBtn" aria-controls="side" aria-expanded="false" hidden>☰ Menu</button>
     <div class="act" id="acts" hidden>
       <span class="upd" id="upd">Loading…</span>
       <button class="hb" id="refresh">Refresh</button>
@@ -87,9 +110,9 @@ button,input,select{font:inherit}
 </section>
 
 <div id="app" hidden>
-<nav class="chips" aria-label="Sections"><div class="wrap" id="chips">
-  <a href="#overview">Overview</a><a href="#verify" class="vchip">Verify ticks <b id="cV">0</b></a><a href="#alerts">Needs attention <b id="cA">0</b></a><a href="#live">On tour now <b id="cL">0</b></a><a href="#board">Leaderboard</a><a href="#sched">Schedule check</a><a href="#gls">GL performance</a><a href="#act">Activity</a>
-</div></nav>
+<div class="shell">
+<aside class="side" id="side" aria-label="Sections"><nav><a href="#overview" data-view="overview"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Overview</span></a><a href="#verify" data-view="verify"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>Verify ticks</span><b id="cV">0</b></a><a href="#alerts" data-view="alerts"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v4M12 18h.01"/></svg><span>Needs attention</span><b id="cA">0</b></a><a href="#live" data-view="live"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="13" rx="2"/><path d="M4 11h16M8 21v-4M16 21v-4"/></svg><span>On tour now</span><b id="cL">0</b></a><a href="#board" data-view="board"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span>Leaderboard</span></a><a href="#sched" data-view="sched"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Schedule</span></a><a href="#gls" data-view="gls"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></svg><span>Group Leaders</span></a><a href="#act" data-view="act"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Recent activity</span></a></nav></aside>
+<div class="sbg" id="sbg" hidden></div>
 
 <style>
 main{padding:26px 0 40px}
@@ -108,8 +131,13 @@ main{padding:26px 0 40px}
 .kpi span{font-size:13px;color:var(--mute)}
 .kpi.hl{background:var(--amber);border-color:var(--amberl)}
 @media(max-width:860px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.qk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px}
+.qk a{display:flex;flex-direction:column;gap:2px;padding:18px;border-radius:14px;border:2px solid var(--line);background:#fff;color:var(--ink);text-decoration:none;min-height:120px}
+.qk a:hover{border-color:#123526}.qk b{font-size:32px;line-height:1.1}.qk span{font-size:15px;color:var(--mute);flex:1}.qk em{font-style:normal;font-weight:700;font-size:16px;color:var(--g)}
+.qk a.qv{background:#123526;border-color:#123526;color:#fff}.qk a.qv span{color:#d8e6dd}.qk a.qv em{color:#f6dc93}
+@media(max-width:860px){.qk{grid-template-columns:1fr}.qk a{min-height:0}}
 </style>
-<main class="wrap">
+<main class="wrap" id="mainv">
   <section class="hi" id="overview">
     <h1 id="hello">Afzalus Salaam</h1>
     <p id="today"></p>
@@ -118,6 +146,11 @@ main{padding:26px 0 40px}
       <div class="card kpi"><small>Tours this month</small><b id="kMonth">0</b><span id="kMonthS"></span></div>
       <div class="card kpi"><small>Average checklist</small><b id="kAvg">—</b><span>completed tours</span></div>
       <div class="card kpi"><small>Reports submitted</small><b id="kRep">—</b><span>of completed tours</span></div>
+    </div>
+    <div class="qk">
+      <a href="#verify" class="qv"><b id="qV">0</b><span>ticks waiting for you</span><em>Verify ticks ›</em></a>
+      <a href="#alerts"><b id="qA">0</b><span>things need attention</span><em>Open ›</em></a>
+      <a href="#sched"><b>＋</b><span>add or edit tours</span><em>Schedule ›</em></a>
     </div>
   </section>
 
@@ -257,6 +290,7 @@ main{padding:26px 0 40px}
     </div>
   </section>
 </main>
+</div>
 </div>
 
 <div class="vw" id="vw" hidden role="dialog" aria-modal="true" aria-labelledby="vwN">
@@ -451,7 +485,7 @@ $("gform").addEventListener("submit",async e=>{e.preventDefault();PIN=$("pin").v
 $("lock").addEventListener("click",()=>{try{localStorage.removeItem(KP)}catch(e){}PIN="";clearInterval(timer);location.replace("./#admin")});
 $("refresh").addEventListener("click",()=>load(true));
 
-async function show(d){await Promise.all([loadGL(),loadSched()]);$("gate").hidden=true;$("app").hidden=false;$("acts").hidden=false;draw(d);loadAct();clearInterval(timer);timer=setInterval(load,60000)}
+async function show(d){await Promise.all([loadGL(),loadSched()]);$("gate").hidden=true;$("app").hidden=false;$("acts").hidden=false;$("menuBtn").hidden=false;draw(d);loadAct();clearInterval(timer);timer=setInterval(load,60000)}
 async function load(manual){try{$("upd").textContent="Updating…";await Promise.all([loadGL(),loadSched()]);const d=await api({action:"dash"});if(d.error){if(d.error==="pin"||d.error==="locked")$("lock").click();return}draw(d);loadAct();if(manual)toast("Admin panel updated")}catch(e){$("upd").textContent="Offline — will retry";}}
 
 /* ---------- model ---------- */
@@ -488,7 +522,7 @@ function draw(d){DATA=d;const M=model(d),t=M.t;
  fin.filter(x=>!x.report&&days(x.end,t)<=7).forEach(x=>al.push({lvl:"m",t:x.gl,s:`Tour ended ${fd(x.end)} · checklist ${x.pct}% — trip report not submitted`,tag:'<span class="tag up">No report</span>',id:x.id}));
  M.trips.filter(x=>x.pend>0&&(x.state!=="done"||days(x.end,t)<=30)).forEach(x=>al.push({lvl:"m",t:x.gl,s:`${x.state==="done"?"Tour ended "+fd(x.end):x.state==="on"?"On tour":"Travels "+fd(x.start)} · ${x.pend} item${x.pend===1?"":"s"} ticked by the GL waiting for your verification — tap to verify`,tag:'<span class="tag up">Verify</span>',id:x.id}));
  fin.filter(x=>x.pct<80&&days(x.end,t)<=7).forEach(x=>al.push({lvl:"",t:x.gl,s:`Tour ended ${fd(x.end)} · only ${x.pct}% of the checklist done (${x.cp}/${CPN} checkpoints)`,tag:'<span class="tag bad">Low checklist</span>',id:x.id}));
- $("cA").textContent=al.length;drawVGL();if(VW.gl&&!$("vw").hidden)drawVWHead();
+ $("cA").textContent=al.length;$("qA").textContent=al.length;drawVGL();$("qV").textContent=$("cV").textContent;if(VW.gl&&!$("vw").hidden)drawVWHead();
  $("alertList").innerHTML=al.length?al.map(a=>`<div class="card al ${a.lvl}" ${a.id?`data-trip="${esc(a.id)}" style="cursor:pointer"`:""}><div class="t"><b>${esc(a.t)}</b><small>${esc(a.s)}</small></div>${a.tag}</div>`).join(""):'<div class="card empty">All good — nothing needs attention right now.</div>';
 
  /* live */
@@ -588,6 +622,21 @@ async function verifyRows(rows,v){if(!openTrip||vBusy||!rows)return;vBusy=true;c
  finally{vBusy=false;if($("items"))$("items").style.opacity=""}}
 $("drB").addEventListener("click",e=>{const b=e.target.closest("[data-vrow],[data-vsec],[data-vall]");if(!b||b.disabled)return;
  if(b.dataset.vrow)verifyRows(b.dataset.vrow,+b.dataset.v);else verifyRows(b.dataset.vsec||b.dataset.vall,1)});
+
+/* ---------- App navigation: left menu, one section at a time ---------- */
+const VIEWS=["overview","verify","alerts","live","board","sched","gls","act"];
+function go(v,push){if(!VIEWS.includes(v))v="overview";
+ VIEWS.forEach(id=>{const el=$(id);if(el)el.hidden=id!==v});
+ document.querySelectorAll("#side a[data-view]").forEach(a=>{if(a.dataset.view===v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
+ if(push&&location.hash!=="#"+v)history.replaceState(null,"","#"+v);
+ scrollTo(0,0);menu(false)}
+function menu(open){$("side").classList.toggle("open",open);$("sbg").hidden=!open;$("menuBtn").setAttribute("aria-expanded",open)}
+$("side").addEventListener("click",e=>{const a=e.target.closest("a[data-view]");if(!a)return;e.preventDefault();go(a.dataset.view,true)});
+$("menuBtn").addEventListener("click",()=>menu(!$("side").classList.contains("open")));
+$("sbg").addEventListener("click",()=>menu(false));
+addEventListener("hashchange",()=>go(location.hash.slice(1)));
+document.addEventListener("click",e=>{const a=e.target.closest('a[href^="#"]');if(a&&!a.closest("#side")&&VIEWS.includes(a.getAttribute("href").slice(1))){e.preventDefault();go(a.getAttribute("href").slice(1),true)}});
+go(location.hash.slice(1));
 
 /* ---------- Verify each Group Leader (simple, large view) ---------- */
 const VW={gl:"",trip:"",items:[],f:"w",busy:false};

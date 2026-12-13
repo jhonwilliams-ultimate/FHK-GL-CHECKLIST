@@ -19,10 +19,12 @@ A GL sees only their own checklist and tours. The Admin tab opens the Admin pane
 The app (**FHK GL Trips**) opens full-screen from the home screen, loads without internet, and updates itself whenever the site changes. Ticks made offline wait on the phone and send automatically once online.
 
 ## Everything is done in the Admin panel
+
+The Admin panel works like an app: a menu on the left (on phones, tap **☰ Menu**) with Overview, Verify ticks, Needs attention, On tour now, Leaderboard, Schedule, Group Leaders and Recent activity. Tap one and only that page opens.
 Nobody needs to open the Google Sheet. It stays in the background as the free storage.
 
 - **Overview & Needs attention:** tours without a checklist, quiet GLs on tour, missing trip reports, low checklists, and every trip with ticks **waiting for your verification** (tap to open it).
-- **Verify ticks (easiest):** the dark **Verify ticks** chip at the top shows how many ticks are waiting. Under **Verify each Group Leader**, tap a GL card. You see their trips, big counts (*Waiting for you / Verified / Not ticked by GL*) and each ticked item with a large **Verify** button. **Verify all … waiting** at the bottom does the rest. Tap a verified item to undo. Tabs show *Waiting*, *Verified*, *Not ticked* or *All*.
+- **Verify ticks (easiest):** open **Verify ticks** in the left menu (the number shows how many ticks are waiting), then tap a GL card. You see their trips, big counts (*Waiting for you / Verified / Not ticked by GL*) and each ticked item with a large **Verify** button. **Verify all … waiting** at the bottom does the rest. Tap a verified item to undo. Tabs show *Waiting*, *Verified*, *Not ticked* or *All*.
 - **Verify a trip (detailed view):** open any trip (from Needs attention, On tour now, Leaderboard or GL performance). Each item has a **GL** box (ticked by the GL) and an **Admin** box. Tap the Admin box to verify that item (tap again to undo), or use **Verify section** / **Verify all**. Only verified items score points.
 - **Trip report:** shown at the top of each trip: items done, checkpoints, photos, items not ticked and the checkpoint times.
 - **Leaderboard:** 1 point per item ticked by the GL **and** verified by Admin (max 83 per trip). *GL standings* adds up all of a GL's trips; *Each trip separately* ranks single trips.
