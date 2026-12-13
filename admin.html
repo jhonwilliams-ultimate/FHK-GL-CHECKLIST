@@ -88,7 +88,7 @@ button,input,select{font:inherit}
 
 <div id="app" hidden>
 <nav class="chips" aria-label="Sections"><div class="wrap" id="chips">
-  <a href="#overview">Overview</a><a href="#alerts">Needs attention <b id="cA">0</b></a><a href="#live">On tour now <b id="cL">0</b></a><a href="#board">Leaderboard</a><a href="#sched">Schedule check</a><a href="#gls">GL performance</a><a href="#act">Activity</a>
+  <a href="#overview">Overview</a><a href="#verify" class="vchip">Verify ticks <b id="cV">0</b></a><a href="#alerts">Needs attention <b id="cA">0</b></a><a href="#live">On tour now <b id="cL">0</b></a><a href="#board">Leaderboard</a><a href="#sched">Schedule check</a><a href="#gls">GL performance</a><a href="#act">Activity</a>
 </div></nav>
 
 <style>
@@ -132,6 +132,10 @@ main{padding:26px 0 40px}
 .tag{display:inline-block;font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:99px;white-space:nowrap;background:var(--soft);color:var(--mute)}
 .tag.ok{background:var(--pill);color:var(--g)}.tag.on{background:#9c4a12;color:#fff}.tag.bad{background:#fbe4df;color:var(--warn)}.tag.up{background:var(--amber);color:#8a4b12}
 </style>
+  <section class="sec" id="verify">
+    <header><div><div class="eye">Step by step</div><h2>Verify each Group Leader</h2><p class="sub big">Tap a Group Leader to see what they ticked and verify it.</p></div></header>
+    <div class="vgl" id="vGL"><div class="card empty">Loading…</div></div>
+  </section>
   <section class="sec" id="alerts">
     <header><div><div class="eye">Act on these first</div><h2>Needs attention</h2></div></header>
     <div class="alerts" id="alertList"></div>
@@ -254,6 +258,60 @@ main{padding:26px 0 40px}
   </section>
 </main>
 </div>
+
+<div class="vw" id="vw" hidden role="dialog" aria-modal="true" aria-labelledby="vwN">
+  <header class="vwh"><button type="button" class="vbk" id="vwBack" aria-label="Back to all Group Leaders">‹ Back</button><div class="vwt"><h2 id="vwN"></h2><p id="vwS"></p></div></header>
+  <div class="vwb">
+    <div class="vtr" id="vwTrips" role="tablist" aria-label="Trips"></div>
+    <div class="vsum" id="vwSum"></div>
+    <div class="vtab" id="vwTabs" role="tablist" aria-label="Show"></div>
+    <div id="vwList" aria-live="polite"></div>
+  </div>
+  <div class="vwf" id="vwFoot" hidden></div>
+</div>
+<style>
+/* ---------- Verification: large and simple ---------- */
+.sub.big{font-size:16px}
+.chips a.vchip{background:#123526;color:#fff;border-color:#123526}.chips a.vchip b{color:#f6dc93}
+.vgl{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.vgc{display:flex;flex-direction:column;gap:8px;text-align:left;padding:18px 18px 16px;border-radius:14px;border:2px solid var(--line);background:#fff;cursor:pointer;font:inherit;color:var(--ink);min-height:120px}
+.vgc:hover,.vgc:focus-visible{border-color:#123526;outline:none;box-shadow:0 0 0 3px rgba(18,53,38,.15)}
+.vgc b{font-size:19px;line-height:1.25}.vgc .vgs{font-size:15px;color:var(--mute)}
+.vgc .vgp{align-self:flex-start;font-size:16px;font-weight:700;padding:6px 12px;border-radius:99px}
+.vgp.w{background:#fde9c8;color:#7a4a08}.vgp.ok{background:#e3f4e8;color:#1d5e3f}.vgp.n{background:#f2f1ee;color:#5d625f}
+.vgc.has{border-color:#e0b25a;background:#fffaf0}
+.vw{position:fixed;inset:0;z-index:70;background:var(--bg);display:flex;flex-direction:column;font-size:18px}
+.vw[hidden]{display:none}
+.vwh{display:flex;align-items:center;gap:14px;padding:12px 16px;background:#123526;color:#fff}
+.vbk{flex:none;min-height:50px;padding:0 18px;border-radius:10px;border:2px solid rgba(255,255,255,.5);background:none;color:#fff;font-size:18px;font-weight:700;cursor:pointer}
+.vwt{min-width:0}.vwt h2{font-size:22px;margin:0;color:#fff;overflow-wrap:anywhere}.vwt p{margin:2px 0 0;font-size:15px;color:#d8e6dd}
+.vwb{flex:1;overflow:auto;padding:16px 16px 120px;max-width:900px;width:100%;margin:0 auto}
+.vtr{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.vtr button{min-height:52px;padding:6px 16px;border-radius:12px;border:2px solid var(--line);background:#fff;font:inherit;font-size:16px;font-weight:600;color:var(--ink);cursor:pointer;text-align:left;line-height:1.25}
+.vtr button small{display:block;font-size:14px;font-weight:500;color:var(--mute)}
+.vtr button[aria-selected=true]{border-color:#123526;background:#123526;color:#fff}.vtr button[aria-selected=true] small{color:#d8e6dd}
+.vsum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.vsum div{background:#fff;border:2px solid var(--line);border-radius:14px;padding:12px 14px}
+.vsum b{display:block;font-size:30px;line-height:1.1}.vsum span{font-size:15px;color:var(--mute)}
+.vsum .w{border-color:#e0b25a;background:#fffaf0}.vsum .w b{color:#9a5a06}.vsum .ok b{color:#1d5e3f}
+.vtab{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:14px;background:#f3ecdc;padding:5px;border-radius:14px}
+.vtab button{min-height:50px;border:0;border-radius:10px;background:none;font:inherit;font-size:16px;font-weight:700;color:#5d625f;cursor:pointer}
+.vtab button[aria-selected=true]{background:#fff;color:#123526;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.vsec{font-size:14px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#a7782a;margin:18px 4px 8px}
+.vi{display:flex;align-items:center;gap:14px;background:#fff;border:2px solid var(--line);border-radius:14px;padding:14px 14px 14px 16px;margin-bottom:8px}
+.vi .vt{flex:1;min-width:0}.vi .vt b{display:block;font-size:18px;font-weight:600;line-height:1.35}.vi .vt small{display:block;font-size:15px;color:var(--mute);margin-top:3px}
+.vi.w{border-color:#e0b25a;background:#fffaf0}.vi.ok{border-color:#9fd3b1;background:#f1faf4}.vi.n{background:#fafaf8}
+.vbtn{flex:none;min-width:130px;min-height:54px;padding:0 16px;border-radius:12px;font:inherit;font-size:18px;font-weight:700;cursor:pointer}
+.vbtn.go{border:2px solid #1d5e3f;background:#1d5e3f;color:#fff}
+.vbtn.done{border:2px solid #1d5e3f;background:#fff;color:#1d5e3f}
+.vbtn:disabled{opacity:.5;cursor:wait}
+.vno{flex:none;font-size:15px;color:var(--mute);font-weight:600;min-width:130px;text-align:center}
+.vempty{text-align:center;padding:30px 16px;font-size:18px;color:var(--mute);background:#fff;border:2px dashed var(--line);border-radius:14px}
+.vwf{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:rgba(247,243,234,.97);border-top:2px solid var(--line)}
+.vwf[hidden]{display:none}
+.vwf button{display:block;width:100%;max-width:900px;margin:0 auto;min-height:60px;border-radius:14px;border:0;background:#1d5e3f;color:#fff;font:inherit;font-size:20px;font-weight:800;cursor:pointer}
+@media(max-width:560px){.vi{flex-wrap:wrap}.vbtn,.vno{width:100%}.vtab button{font-size:14px}.vsum b{font-size:26px}}
+</style>
 
 <style>
 .dr{position:fixed;inset:0;z-index:50;display:none}
@@ -430,7 +488,7 @@ function draw(d){DATA=d;const M=model(d),t=M.t;
  fin.filter(x=>!x.report&&days(x.end,t)<=7).forEach(x=>al.push({lvl:"m",t:x.gl,s:`Tour ended ${fd(x.end)} · checklist ${x.pct}% — trip report not submitted`,tag:'<span class="tag up">No report</span>',id:x.id}));
  M.trips.filter(x=>x.pend>0&&(x.state!=="done"||days(x.end,t)<=30)).forEach(x=>al.push({lvl:"m",t:x.gl,s:`${x.state==="done"?"Tour ended "+fd(x.end):x.state==="on"?"On tour":"Travels "+fd(x.start)} · ${x.pend} item${x.pend===1?"":"s"} ticked by the GL waiting for your verification — tap to verify`,tag:'<span class="tag up">Verify</span>',id:x.id}));
  fin.filter(x=>x.pct<80&&days(x.end,t)<=7).forEach(x=>al.push({lvl:"",t:x.gl,s:`Tour ended ${fd(x.end)} · only ${x.pct}% of the checklist done (${x.cp}/${CPN} checkpoints)`,tag:'<span class="tag bad">Low checklist</span>',id:x.id}));
- $("cA").textContent=al.length;
+ $("cA").textContent=al.length;drawVGL();if(VW.gl&&!$("vw").hidden)drawVWHead();
  $("alertList").innerHTML=al.length?al.map(a=>`<div class="card al ${a.lvl}" ${a.id?`data-trip="${esc(a.id)}" style="cursor:pointer"`:""}><div class="t"><b>${esc(a.t)}</b><small>${esc(a.s)}</small></div>${a.tag}</div>`).join(""):'<div class="card empty">All good — nothing needs attention right now.</div>';
 
  /* live */
@@ -530,6 +588,47 @@ async function verifyRows(rows,v){if(!openTrip||vBusy||!rows)return;vBusy=true;c
  finally{vBusy=false;if($("items"))$("items").style.opacity=""}}
 $("drB").addEventListener("click",e=>{const b=e.target.closest("[data-vrow],[data-vsec],[data-vall]");if(!b||b.disabled)return;
  if(b.dataset.vrow)verifyRows(b.dataset.vrow,+b.dataset.v);else verifyRows(b.dataset.vsec||b.dataset.vall,1)});
+
+/* ---------- Verify each Group Leader (simple, large view) ---------- */
+const VW={gl:"",trip:"",items:[],f:"w",busy:false};
+function drawVGL(){if(!DATA)return;const M=model(DATA);const by={};
+ M.trips.forEach(x=>{const g=by[x.gl]||(by[x.gl]={gl:x.gl,n:0,w:0,v:0,last:null});g.n++;g.w+=x.pend;g.v+=x.vp;if(!g.last||(x.start&&x.start>g.last))g.last=x.start});
+ const L=Object.values(by).sort((a,b)=>b.w-a.w||a.gl.localeCompare(b.gl));
+ const tw=L.reduce((a,g)=>a+g.w,0);$("cV").textContent=tw;
+ $("vGL").innerHTML=L.length?L.map(g=>`<button type="button" class="vgc ${g.w?"has":""}" data-vgl="${esc(g.gl)}"><b>${esc(g.gl)}</b><span class="vgp ${g.w?"w":g.v?"ok":"n"}">${g.w?`${g.w} waiting for you`:g.v?"All verified ✓":"Nothing ticked yet"}</span><span class="vgs">${g.n} trip${g.n===1?"":"s"} · ${g.v} verified point${g.v===1?"":"s"}</span></button>`).join(""):'<div class="card empty">No Group Leader has started a checklist yet.</div>'}
+function vTrips(){return model(DATA).trips.filter(x=>x.gl===VW.gl).sort((a,b)=>(b.pend>0)-(a.pend>0)||(b.start||0)-(a.start||0))}
+function openVW(gl){VW.gl=gl;const T=vTrips();if(!T.length)return;VW.trip=T[0].id;VW.f=T[0].pend?"w":"all";$("vw").hidden=false;document.body.style.overflow="hidden";drawVWHead();loadVW();setTimeout(()=>$("vwBack").focus(),50)}
+function closeVW(){$("vw").hidden=true;document.body.style.overflow="";VW.gl="";drawVGL()}
+function drawVWHead(){const T=vTrips(),x=T.find(t=>t.id===VW.trip)||T[0];
+ $("vwN").textContent=VW.gl;$("vwS").textContent=`${T.length} trip${T.length===1?"":"s"} · tap a trip, then tap Verify next to each ticked item`;
+ $("vwTrips").innerHTML=T.length>1?T.map(t=>`<button type="button" role="tab" aria-selected="${t.id===VW.trip}" data-vtrip="${esc(t.id)}">${esc(t.tour||"Tour")}<small>${fd(t.start)}${t.pend?` · ${t.pend} waiting`:""}</small></button>`).join(""):`<button type="button" role="tab" aria-selected="true">${esc(x.tour||"Tour")}<small>${fd(x.start)}</small></button>`}
+async function loadVW(){const id=VW.trip;$("vwList").innerHTML='<div class="vempty">Loading the checklist…</div>';$("vwSum").innerHTML="";$("vwTabs").innerHTML="";$("vwFoot").hidden=true;
+ try{const d=await api({action:"trip",id});if(VW.trip!==id)return;if(d.error){$("vwList").innerHTML='<div class="vempty">Could not open this trip. Tap Back and try again.</div>';return}VW.items=d.items||[];drawVW()}
+ catch(e){$("vwList").innerHTML='<div class="vempty">No connection. Check the internet and try again.</div>'}}
+const vst=i=>i.done&&i.verified?"ok":i.done?"w":"n";
+function drawVW(){const I=VW.items,w=I.filter(i=>vst(i)==="w"),ok=I.filter(i=>vst(i)==="ok"),n=I.filter(i=>vst(i)==="n");
+ $("vwSum").innerHTML=`<div class="w"><b>${w.length}</b><span>Waiting for you</span></div><div class="ok"><b>${ok.length}</b><span>Verified</span></div><div><b>${n.length}</b><span>Not ticked by GL</span></div>`;
+ const tabs=[["w","Waiting",w.length],["ok","Verified",ok.length],["n","Not ticked",n.length],["all","All",I.length]];
+ $("vwTabs").innerHTML=tabs.map(t=>`<button type="button" role="tab" aria-selected="${VW.f===t[0]}" data-vf="${t[0]}">${t[1]} (${t[2]})</button>`).join("");
+ const L=VW.f==="all"?I:I.filter(i=>vst(i)===VW.f);let sec="";
+ $("vwList").innerHTML=L.length?L.map(i=>{const st=vst(i);const head=i.section!==sec?`<div class="vsec">${esc(sec=i.section)}</div>`:"";
+  const right=st==="w"?`<button type="button" class="vbtn go" data-vrow1="${i.row}" data-v="1">Verify</button>`:st==="ok"?`<button type="button" class="vbtn done" data-vrow1="${i.row}" data-v="0" aria-label="Verified. Tap to undo">✓ Verified<br><small style="font-size:13px;font-weight:600">tap to undo</small></button>`:`<span class="vno">Not ticked yet</span>`;
+  return head+`<div class="vi ${st}"><div class="vt"><b>${esc(i.item)}</b><small>${i.done?"Ticked by GL"+(i.at?" · "+esc(i.at):""):"The GL has not ticked this"}</small></div>${right}</div>`}).join(""):
+  `<div class="vempty">${VW.f==="w"?"Nothing waiting — everything this GL ticked is verified. ✓":VW.f==="ok"?"Nothing verified yet.":"Nothing here."}</div>`;
+ const f=$("vwFoot");f.hidden=!w.length;f.innerHTML=w.length?`<button type="button" data-vall1="${w.map(i=>i.row).join(",")}">Verify all ${w.length} waiting</button>`:""}
+async function vVerify(rows,v,btn){if(VW.busy)return;VW.busy=true;const id=VW.trip;document.querySelectorAll("#vw .vbtn,#vwFoot button").forEach(b=>b.disabled=true);
+ try{const d=await api({action:"verify",id,rows,v});if(d.error){toast(d.error==="pin"?"Please log in again.":"Could not save. Please try again.");return}
+  if(VW.trip===id){VW.items=d.items||[];drawVW()}const n=String(rows).split(",").length;toast(v?(n===1?"Verified ✓":`${n} items verified ✓`):"Verification removed");load()}
+ catch(e){toast("No connection. Please try again.")}
+ finally{VW.busy=false;document.querySelectorAll("#vw .vbtn,#vwFoot button").forEach(b=>b.disabled=false)}}
+$("vGL").addEventListener("click",e=>{const b=e.target.closest("[data-vgl]");if(b)openVW(b.dataset.vgl)});
+$("vwBack").addEventListener("click",closeVW);
+addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("vw").hidden)closeVW()});
+$("vw").addEventListener("click",e=>{const t=e.target.closest("[data-vtrip],[data-vf],[data-vrow1],[data-vall1]");if(!t||t.disabled)return;
+ if(t.dataset.vtrip){VW.trip=t.dataset.vtrip;const x=vTrips().find(z=>z.id===VW.trip);VW.f=x&&x.pend?"w":"all";drawVWHead();loadVW()}
+ else if(t.dataset.vf){VW.f=t.dataset.vf;drawVW()}
+ else if(t.dataset.vrow1)vVerify(t.dataset.vrow1,+t.dataset.v,t);
+ else if(t.dataset.vall1)vVerify(t.dataset.vall1,1,t)});
 
 /* ---------- Recent activity (replaces the Activity log tab) ---------- */
 let ACT=[];
