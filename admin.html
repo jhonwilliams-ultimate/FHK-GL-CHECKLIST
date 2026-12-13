@@ -25,12 +25,12 @@ button,input,select{font:inherit}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-<link rel="manifest" href="admin.webmanifest">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#123526">
-<link rel="apple-touch-icon" href="assets/app/admin-apple-touch-icon.png">
+<link rel="apple-touch-icon" href="assets/app/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="FHK Admin">
+<meta name="apple-mobile-web-app-title" content="FHK GL Trips">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 </head>
 <body>
@@ -58,8 +58,7 @@ button,input,select{font:inherit}
       <span class="upd" id="upd">Loading…</span>
       <button class="hb" id="refresh">Refresh</button>
       <button class="hb" id="backup" title="Download every record as an Excel file">Backup</button>
-      <a class="hb" href="./">GL checklist</a>
-      <button class="hb" id="lock">Lock</button>
+      <button class="hb" id="lock">Log out</button>
     </div>
   </div>
 </header>
@@ -78,11 +77,11 @@ button,input,select{font:inherit}
 </style>
 <section class="gate" id="gate">
   <form id="gform">
-    <h1>Admin access</h1>
-    <p>Enter the Admin PIN to open the Admin panel.</p>
-    <input type="password" id="pin" inputmode="numeric" autocomplete="current-password" placeholder="PIN" aria-label="Admin PIN" required>
-    <label><input type="checkbox" id="remember" checked> Remember on this device</label>
-    <button class="btn w" type="submit" id="go">Open Admin panel</button>
+    <h1>Opening Admin panel…</h1>
+    <p>Checking your Admin login. If this stays here, check the internet and tap Retry.</p>
+    <input type="password" id="pin" inputmode="numeric" autocomplete="current-password" placeholder="PIN" aria-label="Admin PIN" required hidden>
+    <label hidden><input type="checkbox" id="remember" checked> Remember on this device</label>
+    <button class="btn w" type="submit" id="go">Retry</button>
     <div class="err" id="gerr" role="alert"></div>
   </form>
 </section>
@@ -323,7 +322,7 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:10px 16px 30px
 <footer>Faiz e Husaini, Kuwait · Live from FHK Office records · refreshes every minute</footer>
 
 <script src="schedule.js"></script>
-<div class="ib" id="ib" hidden role="dialog" aria-label="Install app"><img src="assets/app/admin-192.png" alt=""><div class="ibt"><b>Install the FHK Admin app</b><small id="ibT">Opens full-screen from your home screen and works offline.</small></div><button type="button" id="ibGo">Install</button><button type="button" id="ibX" aria-label="Not now">×</button></div>
+<div class="ib" id="ib" hidden role="dialog" aria-label="Install app"><img src="assets/app/icon-192.png" alt=""><div class="ibt"><b>Install the FHK GL Trips app</b><small id="ibT">Opens full-screen from your home screen and works offline.</small></div><button type="button" id="ibGo">Install</button><button type="button" id="ibX" aria-label="Not now">×</button></div>
 <style>
 .ib{position:fixed;left:12px;right:12px;bottom:12px;z-index:90;max-width:520px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:12px 12px 12px 14px;background:#fff;border:1.5px solid #d9bf85;border-radius:14px;box-shadow:0 12px 30px -12px rgba(18,53,38,.45)}
 .ib[hidden]{display:none}.ib img{width:44px;height:44px;border-radius:10px;flex:none}.ib .ibt{flex:1;min-width:0}.ib b{display:block;font-size:15px;color:#123526}.ib small{display:block;font-size:13px;color:#5d625f;line-height:1.35}
@@ -334,7 +333,7 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:10px 16px 30px
 /* Installable app: offline helper + "Install" prompt (Android/desktop) or Add-to-Home-Screen tip (iPhone) */
 (function(){
  if("serviceWorker" in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});
- var ib=document.getElementById("ib"),go=document.getElementById("ibGo"),tx=document.getElementById("ibT"),K="fhk-ib-admin",dp=null;
+ var ib=document.getElementById("ib"),go=document.getElementById("ibGo"),tx=document.getElementById("ibT"),K="fhk-ib-gl",dp=null;
  var standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
  var ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
  function off(){try{var t=+localStorage.getItem(K)||0;return Date.now()-t<14*864e5}catch(e){return false}}
@@ -387,15 +386,15 @@ async function api(q){const r=await fetch(API+"?"+new URLSearchParams(Object.ass
 
 /* ---------- PIN gate ---------- */
 $("gform").addEventListener("submit",async e=>{e.preventDefault();PIN=$("pin").value.trim();$("gerr").textContent="";$("go").disabled=true;$("go").textContent="Checking…";
- try{const d=await api({action:"dash"});if(d.error){$("gerr").textContent=d.error==="pin"?"Wrong PIN. Please try again.":"Could not load data.";return}
+ try{const d=await api({action:"dash"});if(d.error){if(d.error==="pin"||d.error==="locked"){try{localStorage.removeItem(KP)}catch(e){}location.replace("./#expired");return}$("gerr").textContent="Could not load data.";return}
   try{if($("remember").checked)localStorage.setItem(KP,PIN);else localStorage.removeItem(KP)}catch(e){}
   show(d)}catch(err){$("gerr").textContent="Could not reach FHK Office records. Check the internet and try again."}
- finally{$("go").disabled=false;$("go").textContent="Open Admin panel"}});
-$("lock").addEventListener("click",()=>{try{localStorage.removeItem(KP)}catch(e){}PIN="";clearInterval(timer);$("app").hidden=true;$("acts").hidden=true;$("gate").hidden=false;$("pin").value="";closeDr()});
+ finally{$("go").disabled=false;$("go").textContent="Retry"}});
+$("lock").addEventListener("click",()=>{try{localStorage.removeItem(KP)}catch(e){}PIN="";clearInterval(timer);location.replace("./#admin")});
 $("refresh").addEventListener("click",()=>load(true));
 
 async function show(d){await Promise.all([loadGL(),loadSched()]);$("gate").hidden=true;$("app").hidden=false;$("acts").hidden=false;draw(d);loadAct();clearInterval(timer);timer=setInterval(load,60000)}
-async function load(manual){try{$("upd").textContent="Updating…";await Promise.all([loadGL(),loadSched()]);const d=await api({action:"dash"});if(d.error){if(d.error==="pin")$("lock").click();return}draw(d);loadAct();if(manual)toast("Admin panel updated")}catch(e){$("upd").textContent="Offline — will retry";}}
+async function load(manual){try{$("upd").textContent="Updating…";await Promise.all([loadGL(),loadSched()]);const d=await api({action:"dash"});if(d.error){if(d.error==="pin"||d.error==="locked")$("lock").click();return}draw(d);loadAct();if(manual)toast("Admin panel updated")}catch(e){$("upd").textContent="Offline — will retry";}}
 
 /* ---------- model ---------- */
 function model(d){
@@ -618,7 +617,7 @@ $("drB").addEventListener("click",e=>{const b=e.target.closest("[data-op]");if(!
 document.addEventListener("click",e=>{const se=e.target.closest("[data-sedit]");if(se){openSched(se.dataset.sedit);return}const t=e.target.closest("[data-trip]");if(t){openTripDr(t.dataset.trip);return}const g=e.target.closest("[data-gl]");if(g)openGL(g.dataset.gl)});
 
 /* auto-open if PIN remembered */
-if(PIN){$("pin").value=PIN;$("gform").requestSubmit()}
+if(PIN){$("pin").value=PIN;$("gform").requestSubmit()}else location.replace("./#admin");
 }
 </script>
 </body>

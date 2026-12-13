@@ -44,7 +44,7 @@ Paste the Web app URL into both pages:
 
 ## 4. Put the pages online
 
-Upload all the files and folders (`index.html`, `admin.html`, `dashboard.html`, `schedule.js`, `sw.js`, `manifest.webmanifest`, `admin.webmanifest`, `assets/`), keeping the same folder layout, to any static host. Examples:
+Upload all the files and folders (`index.html`, `admin.html`, `dashboard.html`, `schedule.js`, `sw.js`, `manifest.webmanifest`, `assets/`), keeping the same folder layout, to any static host. Examples:
 - **GitHub Pages:** push to a repo, then Settings → Pages → Deploy from branch `main`, folder `/ (root)`.
 - **Netlify / Cloudflare Pages:** drag and drop the folder.
 
@@ -52,7 +52,7 @@ The site must be served over **https**.
 
 ## 5. First run
 
-1. Open `admin.html` (the Admin panel), enter the `DASH_PIN`. On first load it fills the empty GL list and schedule from `schedule.js`.
+1. Open the site, choose the **Admin** tab and enter the `DASH_PIN`. On first load it fills the empty GL list and schedule from `schedule.js`.
 2. **Manage GLs:** check the names, then **Set PIN** for every active GL and share each PIN privately.
 3. Open `index.html` on a phone, log in as a GL and tick one item. It should show "Connected to FHK Office sheet", and the GL's own trip tab appears in the sheet.
 

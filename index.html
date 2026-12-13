@@ -30,7 +30,7 @@ a{color:var(--g2)}button,input{font:inherit}
 <link rel="apple-touch-icon" href="assets/app/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="FHK GL">
+<meta name="apple-mobile-web-app-title" content="FHK GL Trips">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 </head>
 <body>
@@ -223,6 +223,15 @@ footer{margin-top:40px;border-top:2px solid var(--line);background:var(--card);t
 footer p{color:var(--gold2);font-weight:600;font-size:15.5px;max-width:46ch;margin:0 auto 6px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,90px);background:var(--side);color:#fff;padding:11px 18px;border-radius:10px;font-size:14px;transition:transform .25s;z-index:60}
 .toast.show{transform:translate(-50%,0)}
+.lg{position:fixed;inset:0;z-index:80;overflow:auto;display:grid;place-items:center;padding:24px 16px;background:var(--bg)}
+.lg[hidden]{display:none}
+.lgc{width:min(100%,400px);background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:26px 24px;box-shadow:0 18px 40px -24px rgba(18,53,38,.45);text-align:center}
+.lgl{width:64px;height:64px;display:block;margin:0 auto 10px}
+.lgc h1{font-size:24px;margin:0;color:var(--ink)}.lgs{color:var(--mute);font-size:13.5px;margin:4px 0 18px}
+.lgt{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;background:#f3ecdc;margin-bottom:6px}
+.lgt button{min-height:42px;border:0;border-radius:9px;background:none;font-weight:700;font-size:15px;color:var(--mute);cursor:pointer}
+.lgt button[aria-selected=true]{background:#123526;color:#fff}
+.lgc .af{text-align:left}.lgc .btn.w{width:100%;margin-top:14px}.lgc .hint{text-align:center;margin-top:12px}
 dialog{border:1.5px solid var(--line);border-radius:14px;padding:24px;max-width:350px;background:var(--card);color:var(--ink)}
 dialog::backdrop{background:rgba(0,0,0,.45)}
 dialog h3{font-size:20px;margin-bottom:8px}
@@ -314,10 +323,20 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
 
 <dialog id="dlg"><h3>Start a new trip?</h3><div>This clears every tick, time stamp, tour name and date on this phone.</div><div class="row"><button class="btn o" id="no">Cancel</button><button class="btn" id="yes">Clear all</button></div></dialog>
 <dialog id="rdlg"><h3>Submit trip report?</h3><div id="rsum"></div><div class="row"><button class="btn o" id="rno">Cancel</button><button class="btn" id="ryes">Submit</button></div></dialog>
-<dialog id="ldlg"><form class="af" id="lform" method="dialog"><h3>Group Leader login</h3><p class="hint">Use the personal PIN given by FHK Office. You stay logged in on this phone.</p>
-<label for="lgl">Your name</label><select id="lgl" required><option value="">Select your name…</option></select>
-<label for="lpin">PIN</label><input id="lpin" class="pin" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]{4,6}" maxlength="6" required>
-<div class="err" id="lerr" role="alert"></div><div class="row"><button class="btn o" type="button" id="lno">Cancel</button><button class="btn" type="submit" id="lgo">Log in</button></div></form></dialog>
+<div class="lg" id="ldlg" hidden role="dialog" aria-modal="true" aria-labelledby="lgT">
+ <div class="lgc">
+  <img class="lgl" src="assets/fhk-icon.svg" alt="Faiz e Husaini logo">
+  <h1 id="lgT">FHK GL Trips</h1><p class="lgs">Faiz e Husaini, Kuwait · Group Leader checklist &amp; Admin panel</p>
+  <div class="lgt" role="tablist"><button type="button" role="tab" id="tabGL" aria-selected="true">Group Leader</button><button type="button" role="tab" id="tabAD" aria-selected="false">Admin</button></div>
+  <form class="af" id="lform"><label for="lgl">Your name</label><select id="lgl" required><option value="">Select your name…</option></select>
+   <label for="lpin">Your PIN</label><input id="lpin" class="pin" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]{4,6}" maxlength="6" required>
+   <div class="err" id="lerr" role="alert"></div><button class="btn w" type="submit" id="lgo">Log in</button>
+   <p class="hint">Use the personal PIN given by FHK Office. You stay logged in on this phone.</p></form>
+  <form class="af" id="aform" hidden><label for="apin">Admin PIN</label><input id="apin" class="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" required>
+   <div class="err" id="aerr" role="alert"></div><button class="btn w" type="submit" id="ago">Open Admin panel</button>
+   <p class="hint">For FHK Office only. You stay logged in on this device until you log out.</p></form>
+ </div>
+</div>
 <dialog id="pdlg"><form class="af" id="pform" method="dialog"><h3>Change your PIN</h3><p class="hint">4 to 6 digits. Your other phones will need to log in again.</p>
 <label for="pold">Current PIN</label><input id="pold" class="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" required>
 <label for="pnew">New PIN</label><input id="pnew" class="pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" required>
@@ -327,7 +346,7 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
 <div class="toast" id="toast" role="status"></div>
 
 <script src="schedule.js"></script>
-<div class="ib" id="ib" hidden role="dialog" aria-label="Install app"><img src="assets/app/icon-192.png" alt=""><div class="ibt"><b>Install the FHK GL app</b><small id="ibT">Opens full-screen from your home screen and works offline.</small></div><button type="button" id="ibGo">Install</button><button type="button" id="ibX" aria-label="Not now">×</button></div>
+<div class="ib" id="ib" hidden role="dialog" aria-label="Install app"><img src="assets/app/icon-192.png" alt=""><div class="ibt"><b>Install the FHK GL Trips app</b><small id="ibT">Opens full-screen from your home screen and works offline.</small></div><button type="button" id="ibGo">Install</button><button type="button" id="ibX" aria-label="Not now">×</button></div>
 <style>
 .ib{position:fixed;left:12px;right:12px;bottom:12px;z-index:90;max-width:520px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:12px 12px 12px 14px;background:#fff;border:1.5px solid #d9bf85;border-radius:14px;box-shadow:0 12px 30px -12px rgba(18,53,38,.45)}
 .ib[hidden]{display:none}.ib img{width:44px;height:44px;border-radius:10px;flex:none}.ib .ibt{flex:1;min-width:0}.ib b{display:block;font-size:15px;color:#123526}.ib small{display:block;font-size:13px;color:#5d625f;line-height:1.35}
@@ -468,18 +487,30 @@ function renderGLBox(){if(AU){glBox.className="glbox";glBox.innerHTML=`<b><svg w
 function applyLogin(gl){if(st.gl&&st.gl!==gl&&Object.keys(st.c).length){st={c:{},gl,tid:newId()};toast("New checklist for "+gl+" — the previous trip stays saved in the office")}else st.gl=gl;
  save();renderGLBox();fillTrip();render();renderSch();syncGroup();tripChanged()}
 const ldlg=document.getElementById("ldlg"),lgl=document.getElementById("lgl"),lpin=document.getElementById("lpin"),lerr=document.getElementById("lerr");
-function openLogin(msg){lgl.innerHTML=`<option value="">Select your name…</option>`+[...GLS].sort((a,b)=>a.localeCompare(b)).map(n=>`<option>${esc(n)}</option>`).join("");
- lgl.value=(st.gl&&GLS.includes(st.gl))?st.gl:"";lpin.value="";lerr.textContent=msg||"";try{ldlg.showModal()}catch(e){ldlg.setAttribute("open","")}setTimeout(()=>(lgl.value?lpin:lgl).focus(),50)}
+function fillNames(){const v=lgl.value;lgl.innerHTML=`<option value="">Select your name…</option>`+[...GLS].sort((a,b)=>a.localeCompare(b)).map(n=>`<option>${esc(n)}</option>`).join("");
+ lgl.value=v&&GLS.includes(v)?v:((st.gl&&GLS.includes(st.gl))?st.gl:"")}
+function loginTab(admin){document.getElementById("tabGL").setAttribute("aria-selected",!admin);document.getElementById("tabAD").setAttribute("aria-selected",!!admin);
+ document.getElementById("lform").hidden=!!admin;document.getElementById("aform").hidden=!admin;setTimeout(()=>(admin?document.getElementById("apin"):(lgl.value?lpin:lgl)).focus(),50)}
+function openLogin(msg,admin){fillNames();lpin.value="";lerr.textContent=msg||"";ldlg.hidden=false;document.body.style.overflow="hidden";loginTab(admin)}
+function closeLogin(){ldlg.hidden=true;document.body.style.overflow=""}
+document.getElementById("tabGL").addEventListener("click",()=>loginTab(false));
+document.getElementById("tabAD").addEventListener("click",()=>loginTab(true));
+document.getElementById("aform").addEventListener("submit",async e=>{e.preventDefault();const pin=document.getElementById("apin").value.trim(),er=document.getElementById("aerr"),go=document.getElementById("ago");
+ if(!pin){er.textContent="Enter the Admin PIN.";return}go.disabled=true;go.textContent="Checking…";er.textContent="";
+ try{const d=await fetch(ENDPOINT+"?"+new URLSearchParams({action:"gl",op:"list",pin})).then(r=>r.json());
+  if(d.ok){try{localStorage.setItem("fhk-dash-pin",pin)}catch(err){}location.href="admin.html";return}
+  er.textContent=d.error==="locked"?"Too many wrong tries. Please wait 15 minutes.":d.error==="pin"?"Wrong Admin PIN.":"Could not open the Admin panel. Try again.";document.getElementById("apin").value=""}
+ catch(err){er.textContent="No connection. Please try again when online."}
+ go.disabled=false;go.textContent="Open Admin panel"});
 const AERR={wrong:"Wrong PIN.",locked:"Too many wrong tries. Please wait 15 minutes or ask FHK Office to reset your PIN.",nopin:"No PIN set for you yet — please ask FHK Office.",notfound:"Name not found — please choose from the list.",pinformat:"PIN must be 4 to 6 digits.",auth:"You were logged out. Please log in again."};
 const aerr=d=>(AERR[d.error]||"Could not log in. Try again.")+(d.error==="wrong"&&d.left?` ${d.left} tr${d.left===1?"y":"ies"} left.`:"");
 document.getElementById("lform").addEventListener("submit",async e=>{e.preventDefault();const gl=lgl.value,pin=lpin.value.trim();
  if(!gl){lerr.textContent="Please choose your name.";return}if(!/^\d{4,6}$/.test(pin)){lerr.textContent=AERR.pinformat;return}
  const go=document.getElementById("lgo");go.disabled=true;go.textContent="Checking…";lerr.textContent="";
  try{const d=await fetch(ENDPOINT+"?"+new URLSearchParams({action:"login",gl,pin})).then(r=>r.json());
-  if(d.ok){AU={gl:d.gl,token:d.token};saveAU();ldlg.close();applyLogin(d.gl);toast("Welcome, "+d.gl);flush()}else{lerr.textContent=aerr(d);lpin.value="";lpin.focus()}}
+  if(d.ok){AU={gl:d.gl,token:d.token};saveAU();closeLogin();applyLogin(d.gl);toast("Welcome, "+d.gl);flush()}else{lerr.textContent=aerr(d);lpin.value="";lpin.focus()}}
  catch(err){lerr.textContent="No connection. Please try again when online."}
  go.disabled=false;go.textContent="Log in"});
-document.getElementById("lno").addEventListener("click",()=>ldlg.close());
 const pdlg=document.getElementById("pdlg"),perr=document.getElementById("perr");
 document.getElementById("pform").addEventListener("submit",async e=>{e.preventDefault();const o=document.getElementById("pold").value.trim(),n=document.getElementById("pnew").value.trim(),n2=document.getElementById("pnew2").value.trim();
  if(!/^\d{4,6}$/.test(n)){perr.textContent=AERR.pinformat;return}if(n!==n2){perr.textContent="The two new PINs do not match.";return}if(n===o){perr.textContent="Choose a PIN different from the current one.";return}
@@ -490,10 +521,10 @@ document.getElementById("pform").addEventListener("submit",async e=>{e.preventDe
  catch(err){perr.textContent="No connection. Please try again when online."}
  go.disabled=false;go.textContent="Save PIN"});
 document.getElementById("pno").addEventListener("click",()=>pdlg.close());
-function logout(msg){AU=null;saveAU();renderGLBox();renderSch();fillTrip();if(msg)openLogin(msg)}
+function logout(msg){AU=null;saveAU();renderGLBox();renderSch();fillTrip();openLogin(msg||"")}
 glBox.addEventListener("click",e=>{const id=e.target.id;
  if(id==="lgIn")openLogin();
- if(id==="lgOut"){logout();toast("Logged out — ticks on this phone are kept")}
+ if(id==="lgOut"){logout("Logged out. Ticks on this phone are kept.")}
  if(id==="chPin"){["pold","pnew","pnew2"].forEach(i=>document.getElementById(i).value="");perr.textContent="";try{pdlg.showModal()}catch(err){pdlg.setAttribute("open","")}setTimeout(()=>document.getElementById("pold").focus(),50)}});
 async function checkMe(){if(!AU||!ENDPOINT)return;try{const d=await fetch(ENDPOINT+"?"+new URLSearchParams({action:"me",token:AU.token})).then(r=>r.json());
  if(d.error==="auth")logout("Your PIN was changed or reset. Please log in again.");else if(d.gl&&d.gl!==AU.gl){AU.gl=d.gl;saveAU();st.gl=d.gl;save();renderGLBox()}}catch(e){}}
@@ -528,11 +559,14 @@ function syncGroup(){if(!AU)return;let ch=false;
 function pickGroup(id){const r=SCH.find(x=>sid(x)===id);if(!r)return;
  guardTrip({date:r[0],sched:id},()=>{st.sched=id;st.name=gname(r);st.date=r[0];st.days=String(r[3]);fillTrip();tn.classList.remove("miss");tripChanged()},()=>fillTrip())}
 renderGLBox();fillTrip();
+(function(){let ap="";try{ap=localStorage.getItem("fhk-dash-pin")||""}catch(e){}
+ if(!AU&&ap&&location.hash!=="#login"){location.replace("admin.html");return}
+ if(!AU)openLogin(location.hash==="#expired"?"Your session ended. Please log in again.":"",location.hash==="#admin"||location.hash==="#expired")})();
 async function loadGL(){if(!ENDPOINT)return;try{const r=await fetch(ENDPOINT+"?action=gls");const d=await r.json();if(!d||!Array.isArray(d.gls)||!d.gls.length)return;
  GLS=d.gls.filter(g=>g.status!=="Removed").map(g=>g.name);REN=d.renames||{};
  try{localStorage.setItem("fhk-gls",JSON.stringify({gls:GLS,renames:REN}))}catch(e){}
  if(st.gl&&REN[st.gl]){st.gl=REN[st.gl];save()}
- renderSch();fillTrip()}catch(e){}}
+ renderSch();fillTrip();if(!ldlg.hidden)fillNames()}catch(e){}}
 const glName=()=>AU?AU.gl:"";
 const newId=()=>"T"+Date.now().toString(36).toUpperCase()+Math.random().toString(36).slice(2,5).toUpperCase();
 if(!st.tid){st.tid=newId();save()}

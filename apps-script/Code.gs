@@ -100,8 +100,12 @@ function doGet(e) {
   if (p.action === 'login') return json_(glLogin_(book_(), p));      // GL name + personal PIN -> sign-in token
   if (p.action === 'me') { const who = whoIs_(book_(), p.token); return json_(who ? { gl: who } : { error: 'auth' }); }
   if (p.action === 'pinChange') return json_(glPinChange_(book_(), p));
+  // Admin PIN: 10 wrong tries lock the Admin login for 15 minutes
   const pin = PropertiesService.getScriptProperties().getProperty('DASH_PIN');
-  if (!pin || String(p.pin || '') !== pin) { Utilities.sleep(800); return json_({ error: 'pin' }); }
+  const cache = CacheService.getScriptCache(), fails = Number(cache.get('fail:admin') || 0);
+  if (fails >= 10) return json_({ error: 'locked' });
+  if (!pin || String(p.pin || '') !== pin) { cache.put('fail:admin', String(fails + 1), 900); Utilities.sleep(800); return json_({ error: 'pin' }); }
+  if (fails) cache.remove('fail:admin');
   const ss = book_();
   if (p.action === 'dash') return json_(dash_(ss));
   if (p.action === 'trip') return json_(tripDetail_(ss, String(p.id || '')));

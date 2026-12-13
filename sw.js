@@ -1,9 +1,9 @@
 /* FHK GL Checklist — offline helper.
    Pages: network first, saved copy when offline. Files: saved copy first, refreshed in the background.
    Requests to the office script (script.google.com) and other sites are never cached. */
-const CACHE = 'fhk-v1';
-const SHELL = ['./', 'index.html', 'admin.html', 'schedule.js', 'manifest.webmanifest', 'admin.webmanifest',
-  'assets/fhk-logo.svg', 'assets/fhk-icon.svg', 'assets/app/icon-192.png', 'assets/app/admin-192.png'];
+const CACHE = 'fhk-v2';
+const SHELL = ['./', 'index.html', 'admin.html', 'schedule.js', 'manifest.webmanifest',
+  'assets/fhk-logo.svg', 'assets/fhk-icon.svg', 'assets/app/icon-192.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
