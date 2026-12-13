@@ -7,7 +7,7 @@ Use this to rebuild the whole system on a new Google account and any web host.
 | File | What it is |
 |---|---|
 | `index.html` | GL checklist site (what GLs open on their phone) |
-| `dashboard.html` | Management dashboard (PIN protected) |
+| `admin.html` | Admin panel (PIN protected) |
 | `schedule.js` | Starting GL list and tour schedule (used once to fill an empty sheet, and as an offline fallback) |
 | `assets/fhk-logo.svg`, `assets/fhk-icon.svg` | Logo and app icon |
 | `apps-script/Code.gs` | The office script: receives ticks, writes the Google Sheet, logins, leaderboard |
@@ -27,7 +27,7 @@ The two HTML pages are static files: they work on any web host (GitHub Pages, Ne
 2. Delete everything in `Code.gs`, paste the contents of `apps-script/Code.gs`, and save.
 3. Near the top, replace the value of `SHEET_ID` with the ID from step 1.2.
 4. **Project Settings → Script properties → Add property**:
-   - `DASH_PIN` = the dashboard PIN you want management to use (digits).
+   - `DASH_PIN` = the Admin panel PIN you want management to use (digits).
    - Leave `GL_AUTH`, `AUTH_SECRET` and `CHECKLIST` alone: the script creates them itself.
 5. In the function list choose **setup** and click **Run**. Approve the permissions (Advanced → Go to project → Allow). This creates the tabs: Leaderboard, Trips, Activity log, Trip reports, GL list, Schedule.
 6. **Deploy → New deployment → Web app**:
@@ -40,11 +40,11 @@ The two HTML pages are static files: they work on any web host (GitHub Pages, Ne
 Paste the Web app URL into both pages:
 
 - `index.html`: the line `const ENDPOINT="…";`
-- `dashboard.html`: the line `const API="…";`
+- `admin.html`: the line `const API="…";`
 
 ## 4. Put the pages online
 
-Upload `index.html`, `dashboard.html`, `schedule.js` and the `assets` folder, keeping the same folder layout, to any static host. Examples:
+Upload all the files and folders (`index.html`, `admin.html`, `dashboard.html`, `schedule.js`, `sw.js`, `manifest.webmanifest`, `admin.webmanifest`, `assets/`), keeping the same folder layout, to any static host. Examples:
 - **GitHub Pages:** push to a repo, then Settings → Pages → Deploy from branch `main`, folder `/ (root)`.
 - **Netlify / Cloudflare Pages:** drag and drop the folder.
 
@@ -52,7 +52,7 @@ The site must be served over **https**.
 
 ## 5. First run
 
-1. Open `dashboard.html`, enter the `DASH_PIN`. On first load it fills the empty GL list and schedule from `schedule.js`.
+1. Open `admin.html` (the Admin panel), enter the `DASH_PIN`. On first load it fills the empty GL list and schedule from `schedule.js`.
 2. **Manage GLs:** check the names, then **Set PIN** for every active GL and share each PIN privately.
 3. Open `index.html` on a phone, log in as a GL and tick one item. It should show "Connected to FHK Office sheet", and the GL's own trip tab appears in the sheet.
 
@@ -64,7 +64,7 @@ The backup file `FHK GL Trip Records backup <date>.xlsx` holds every tab: Leader
 2. After pasting `Code.gs` and adding `DASH_PIN`, run **restoreAfterImport** once (instead of `setup`). Excel cuts tab names to 31 characters; this gives each GL trip tab its full name back and rebuilds the verified-points and leaderboard formulas.
 3. Continue with step 2.6 (deploy) onwards.
 
-Not inside the backup (set again on the new setup): the dashboard PIN and each GL's PIN. GLs keep their ticks; they only need to log in again with the new PIN.
+Not inside the backup (set again on the new setup): the Admin panel PIN and each GL's PIN. GLs keep their ticks; they only need to log in again with the new PIN.
 
 ## Updating the script later
 
@@ -72,5 +72,5 @@ After any change to `Code.gs`: save, then **Deploy → Manage deployments → Ed
 
 ## Keep private
 
-- The dashboard PIN (`DASH_PIN`) and the Script properties `GL_AUTH` and `AUTH_SECRET`.
-- Share only the GL checklist page with GLs; the dashboard link and PIN with management only.
+- The Admin PIN (`DASH_PIN`) and the Script properties `GL_AUTH` and `AUTH_SECRET`.
+- Share only the GL checklist page with GLs; the Admin panel link and PIN with management only.

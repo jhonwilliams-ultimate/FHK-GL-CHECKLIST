@@ -6,18 +6,18 @@
  * After changing this file: run  setup  once, then
  * Deploy → Manage deployments → Edit → Version: New version → Deploy (keeps the same URL).
  *
- * Dashboard: dashboard.html reads ?action=dash with the PIN in Script properties (DASH_PIN).
+ * Admin panel: admin.html reads ?action=dash with the PIN in Script properties (DASH_PIN).
  *
  * Admin verification: each GL tab has "Done by GL" (col A, from the site) and "Verified by Admin" (col B, ticked
  * in the sheet). A point counts only when both are ticked. Leaderboard tab ranks trips by verified points.
  *
- * GL list: managed from the dashboard (add / rename / remove). Feeds the GL checklist dropdown.
+ * GL list: managed from the Admin panel (add / rename / remove). Feeds the GL checklist dropdown.
  *
  * GL sign-in: each GL has a personal 4–6 digit PIN, set or reset by management in Manage GLs
  * (stored hashed in Script properties). GLs can change it on the checklist site. Ticks and reports
  * are accepted only from the signed-in GL, for their own trips.
  *
- * Schedule: managed from the dashboard (add / edit / delete tours). Feeds the schedule on both pages.
+ * Schedule: managed from the Admin panel (add / edit / delete tours). Feeds the schedule on both pages.
  *
  * Tabs:
  *   Schedule       tour dates with the allocated GL, bus and tour name
@@ -88,7 +88,7 @@ function setup() {
   if (first && first.getLastRow() === 0) ss.deleteSheet(first);
 }
 
-/* ---------- Management dashboard feed (dashboard.html) ----------
+/* ---------- Admin panel feed (admin.html) ----------
    Needs the PIN saved in Project Settings → Script properties as DASH_PIN.
    ?action=dash&pin=…        all trips (summary)
    ?action=trip&id=…&pin=…   one trip's full checklist                      */
@@ -107,6 +107,9 @@ function doGet(e) {
   if (p.action === 'trip') return json_(tripDetail_(ss, String(p.id || '')));
   if (p.action === 'gl') return json_(glAdmin_(ss, p));
   if (p.action === 'schedEdit') return json_(schedAdmin_(ss, p));
+  if (p.action === 'verify') return json_(verifyItems_(ss, p));
+  if (p.action === 'activity') return json_(activity_(ss, p));
+  if (p.action === 'backup') return json_(backup_(ss));
   return json_({ error: 'action' });
 }
 
@@ -117,7 +120,7 @@ function dash_(ss) {
   const reps = {};
   const rs = sheet_(ss, 'Trip reports');
   if (rs.getLastRow() > 1) rs.getRange(2, 1, rs.getLastRow() - 1, 12).getDisplayValues()
-    .forEach(r => { reps[r[11]] = { at: r[0], missed: r[9], cpTimes: r[10] }; });
+    .forEach(r => { reps[r[11]] = { at: r[0], missed: r[9], cpTimes: r[10], done: r[5], cp: r[7], ph: r[8] }; });
   return {
     now: Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd'T'HH:mm"),
     trips: rows.filter(r => r[0]).map(r => ({
@@ -125,7 +128,8 @@ function dash_(ss) {
       done: +r[7] || 0, total: +r[8] || 0, pct: parseInt(r[9], 10) || 0,
       cp: +r[10] || 0, ph: +r[11] || 0, lastItem: r[12], report: r[13], tab: r[14],
       vp: parseInt(r[15], 10) || 0, pend: parseInt(r[16], 10) || 0, vpct: parseInt(r[17], 10) || 0,
-      missed: reps[r[0]] ? reps[r[0]].missed : ''
+      missed: reps[r[0]] ? reps[r[0]].missed : '',
+      rep: reps[r[0]] || null
     }))
   };
 }
@@ -139,9 +143,50 @@ function tripDetail_(ss, id) {
   if (!tab || tab.getLastRow() < FIRST_ITEM_ROW) return { id, items: [] };
   const admin = tab.getRange(6, 2).getValue() === ADMIN_HEAD;
   const v = tab.getRange(FIRST_ITEM_ROW, 1, tab.getLastRow() - FIRST_ITEM_ROW + 1, admin ? 5 : 4).getValues();
-  return { id, items: admin
-    ? v.filter(r => r[3]).map(r => ({ done: r[0] === true, verified: r[1] === true, section: r[2], item: r[3], at: String(r[4] || '') }))
-    : v.filter(r => r[2]).map(r => ({ done: r[0] === true, verified: false, section: r[1], item: r[2], at: String(r[3] || '') })) };
+  return { id, admin, items: admin
+    ? v.map((r, i) => ({ row: FIRST_ITEM_ROW + i, done: r[0] === true, verified: r[1] === true, section: r[2], item: r[3], at: String(r[4] || '') })).filter(x => x.item)
+    : v.map((r, i) => ({ row: FIRST_ITEM_ROW + i, done: r[0] === true, verified: false, section: r[1], item: r[2], at: String(r[3] || '') })).filter(x => x.item) };
+}
+
+/** Admin panel: tick or untick "Verified by Admin" for item rows of one trip (rows = "7,8,9", v = 1 or 0). */
+function verifyItems_(ss, p) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    const sh = sheet_(ss, 'Trips');
+    const id = String(p.id || '');
+    const hit = id && sh.getRange('A:A').createTextFinder(id).matchEntireCell(true).findNext();
+    if (!hit) return { error: 'notfound' };
+    const tab = ss.getSheetByName(sh.getRange(hit.getRow(), 15).getDisplayValue());
+    if (!tab || tab.getRange(6, 2).getValue() !== ADMIN_HEAD) return { error: 'notfound' };
+    const last = tab.getLastRow(), val = String(p.v) === '1';
+    String(p.rows || '').split(',').map(Number)
+      .filter(r => r >= FIRST_ITEM_ROW && r <= last && tab.getRange(r, 4).getValue())
+      .forEach(r => tab.getRange(r, 2).setValue(val));
+    SpreadsheetApp.flush();
+    return Object.assign({ ok: true }, tripDetail_(ss, id));
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Admin panel: the latest ticks from the Activity log, newest first. */
+function activity_(ss, p) {
+  const sh = sheet_(ss, 'Activity log');
+  const n = sh.getLastRow() - 1, k = Math.min(n, Math.max(10, Math.min(500, Number(p.n) || 150)));
+  if (k <= 0) return { rows: [] };
+  return { rows: sh.getRange(sh.getLastRow() - k + 1, 1, k, 11).getDisplayValues().reverse()
+    .map(r => ({ at: r[0], gl: r[1], tour: r[2], date: r[3], section: r[5], item: r[6], status: r[7], id: r[10] })) };
+}
+
+/** Admin panel: every tab's values, for the "Download backup" button (built into .xlsx in the browser). */
+function backup_(ss) {
+  return { at: Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'), sheets: ss.getSheets().map(sh => {
+    const r = sh.getLastRow(), c = sh.getLastColumn();
+    const vals = r && c ? sh.getRange(1, 1, r, c).getValues().map(row => row.map(x =>
+      x instanceof Date ? Utilities.formatDate(x, TZ, 'yyyy-MM-dd HH:mm:ss') : x)) : [];
+    return { name: sh.getName(), values: vals };
+  }) };
 }
 
 function json_(o) {
@@ -188,7 +233,7 @@ function doPost(e) {
   }
 }
 
-/* ---------- GL list (managed from the dashboard) ----------
+/* ---------- GL list (managed from the Admin panel) ----------
    Tab "GL list": GL name · Status (Active / Removed) · Previous names (old names, separated by |) · Updated.
    - Active names fill the GL checklist dropdown.
    - Rename: also renames the GL in Trips, their GL tabs, Activity log and Trip reports. Old names keep working on phones.
@@ -349,7 +394,7 @@ function renameEverywhere_(ss, oldName, nn) {
   }
 }
 
-/* ---------- Tour schedule (managed from the dashboard) ----------
+/* ---------- Tour schedule (managed from the Admin panel) ----------
    Tab "Schedule": ID · Travel date (yyyy-mm-dd) · Hijri date · Tour days · Bus · GL (one name, or "A or B") · Tour · Updated */
 function schedRows_(ss) {
   const sh = sheet_(ss, SCHED_TAB);

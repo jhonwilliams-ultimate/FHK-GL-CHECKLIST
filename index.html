@@ -25,6 +25,13 @@ a{color:var(--g2)}button,input{font:inherit}
 .ar{font-family:Amiri,serif}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#123526">
+<link rel="apple-touch-icon" href="assets/app/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FHK GL">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 </head>
 <body>
 
@@ -320,6 +327,31 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
 <div class="toast" id="toast" role="status"></div>
 
 <script src="schedule.js"></script>
+<div class="ib" id="ib" hidden role="dialog" aria-label="Install app"><img src="assets/app/icon-192.png" alt=""><div class="ibt"><b>Install the FHK GL app</b><small id="ibT">Opens full-screen from your home screen and works offline.</small></div><button type="button" id="ibGo">Install</button><button type="button" id="ibX" aria-label="Not now">×</button></div>
+<style>
+.ib{position:fixed;left:12px;right:12px;bottom:12px;z-index:90;max-width:520px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:12px 12px 12px 14px;background:#fff;border:1.5px solid #d9bf85;border-radius:14px;box-shadow:0 12px 30px -12px rgba(18,53,38,.45)}
+.ib[hidden]{display:none}.ib img{width:44px;height:44px;border-radius:10px;flex:none}.ib .ibt{flex:1;min-width:0}.ib b{display:block;font-size:15px;color:#123526}.ib small{display:block;font-size:13px;color:#5d625f;line-height:1.35}
+.ib #ibGo{flex:none;min-height:40px;padding:0 16px;border-radius:8px;border:0;background:#123526;color:#fff;font-weight:700;font-size:14px;cursor:pointer}
+.ib #ibX{flex:none;width:36px;height:36px;border:0;background:none;font-size:24px;line-height:1;color:#5d625f;cursor:pointer}
+</style>
+<script>
+/* Installable app: offline helper + "Install" prompt (Android/desktop) or Add-to-Home-Screen tip (iPhone) */
+(function(){
+ if("serviceWorker" in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});
+ var ib=document.getElementById("ib"),go=document.getElementById("ibGo"),tx=document.getElementById("ibT"),K="fhk-ib-gl",dp=null;
+ var standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+ var ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+ function off(){try{var t=+localStorage.getItem(K)||0;return Date.now()-t<14*864e5}catch(e){return false}}
+ function show(){if(!standalone&&!off())ib.hidden=false}
+ addEventListener("beforeinstallprompt",function(e){e.preventDefault();dp=e;show()});
+ addEventListener("appinstalled",function(){ib.hidden=true});
+ if(ios&&!standalone){go.textContent="How?";setTimeout(show,1500)}
+ go.addEventListener("click",function(){
+  if(dp){dp.prompt();dp.userChoice.finally(function(){dp=null;ib.hidden=true});return}
+  tx.innerHTML="In Safari, tap <b style=\"display:inline\">Share</b> (the square with an arrow) then <b style=\"display:inline\">Add to Home Screen</b>.";go.hidden=true});
+ document.getElementById("ibX").addEventListener("click",function(){ib.hidden=true;try{localStorage.setItem(K,String(Date.now()))}catch(e){}});
+})();
+</script>
 <script>
 {
 const I={
@@ -372,7 +404,7 @@ const S=[
 /* ===== FHK Office Google Sheet =====
    Paste the Apps Script Web App URL between the quotes (see SETUP.md). */
 const ENDPOINT="https://script.google.com/macros/s/AKfycbxrf0DvNQEJsymys1JFg26nIgocuTN0DrtFMAO0XAcfAerRBRAIWv8kigxf5aGXgaeeow/exec";
-/* GL names: live list from the office sheet (managed in the dashboard); schedule.js is the offline fallback */
+/* GL names: live list from the office sheet (managed in the Admin panel); schedule.js is the offline fallback */
 let GLS=window.FHK_GLS||[],REN={};
 let SCH=window.FHK_SCH||[];
 try{const c=JSON.parse(localStorage.getItem("fhk-sched")||"null");if(Array.isArray(c)&&c.length)SCH=c}catch(e){}
